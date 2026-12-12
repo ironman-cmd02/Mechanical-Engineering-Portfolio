@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NSDS Stabilizing Platform Simulation | 2-Axis Central-Pivot Kinematics</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <!-- Three.js & OrbitControls via CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+</head>
+<body>
+
+  <!-- 3D WebGL Canvas Container -->
+  <div id="viewport-container"></div>
+
+  <!-- Header Application Bar -->
+  <header class="app-header glass-panel">
+    <div class="brand-section">
+      <div class="brand-badge">NSDS</div>
+      <div class="app-title">
+        STABILIZING PLATFORM SIMULATOR
+        <span class="app-subtitle">2-Axis Central-Pivot Marine Landing Pad</span>
+      </div>
+    </div>
+
+    <div class="header-status-group">
+      <div class="status-indicator" id="status-indicator">
+        <span class="status-dot"></span>
+        <span id="status-text">STABILIZER ACTIVE (DUAL-IMU CLOSED-LOOP)</span>
+      </div>
+      <div class="switch-row" style="gap: 10px;">
+        <span style="font-size: 11px; font-weight: 700; color: #9ca3af;">ACTIVE STABILIZATION</span>
+        <label class="switch">
+          <input type="checkbox" id="stabilizer-toggle" checked>
+          <span class="slider-switch"></span>
+        </label>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <button class="btn-icon" id="btn-sound-toggle" title="Sound FX Toggle">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+        </svg>
+      </button>
+      <button class="btn-icon" id="btn-specs-modal" title="CAD Specifications & Kinematics Reference">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10"></circle>
+          <line x1="12" y1="16" x2="12" y2="12"></line>
+          <line x1="12" y1="8" x2="12.01" y2="8"></line>
+        </svg>
+      </button>
+      <button class="btn-icon" id="btn-export-csv" title="Export Telemetry CSV">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+          <polyline points="7 10 12 15 17 10"></polyline>
+          <line x1="12" y1="15" x2="12" y2="3"></line>
+        </svg>
+      </button>
+      <button class="btn-icon" id="btn-toggle-sidebar" title="Toggle Controls Sidebar">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+          <line x1="9" y1="3" x2="9" y2="21"></line>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Left Sidebar: Controls & Modes -->
+  <aside class="sidebar glass-panel">
+    <div class="sidebar-tabs">
+      <button class="tab-btn active" data-tab="stabilize">🌊 Sea Wave</button>
+      <button class="tab-btn" data-tab="manual">🎮 Manual</button>
+      <button class="tab-btn" data-tab="drone">🚁 Drone</button>
+      <button class="tab-btn" data-tab="cad">🔍 CAD View</button>
+    </div>
+
+    <div class="sidebar-content">
+
+      <!-- Panel 1: Sea Wave & Active Stabilization -->
+      <div id="tab-panel-stabilize" style="display: flex; flex-direction: column; gap: 14px;">
+        <div class="control-group">
+          <div class="control-group-title">
+            <span>Sea State Environment</span>
+            <span style="color: var(--accent-amber); font-size: 10px;">OCEAN SWELL</span>
+          </div>
+          <div class="preset-chips">
+            <div class="chip active" data-sea-state="calm">Calm (Bf 1)</div>
+            <div class="chip" data-sea-state="moderate">Moderate (Bf 3)</div>
+            <div class="chip" data-sea-state="rough">Rough (Bf 5)</div>
+            <div class="chip" data-sea-state="extreme">Storm (Bf 6)</div>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <div class="control-group-title">Wave Disturbance Parameters</div>
+          <div class="control-item">
+            <div class="control-label-row">
+              <span class="control-name">Vessel Roll Amplitude</span>
+              <span class="control-val" id="val-wave-roll">5.0°</span>
+            </div>
+            <input type="range" id="slider-wave-roll" min="0" max="13" step="0.5" value="5.0">
+          </div>
+          <div class="control-item">
+            <div class="control-label-row">
+              <span class="control-name">Vessel Pitch Amplitude</span>
+              <span class="control-val" id="val-wave-pitch">3.5°</span>
+            </div>
+            <input type="range" id="slider-wave-pitch" min="0" max="10" step="0.5" value="3.5">
+          </div>
+          <div class="control-item">
+            <div class="control-label-row">
+              <span class="control-name">Wave Period (T)</span>
+              <span class="control-val" id="val-wave-period">5.0s</span>
+            </div>
+            <input type="range" id="slider-wave-period" min="2.0" max="10.0" step="0.5" value="5.0">
+          </div>
+        </div>
+
+        <div class="control-group">
+          <div class="control-group-title">Stabilization Architecture</div>
+          <div style="font-size: 11px; line-height: 1.5; color: #9ca3af; margin-bottom: 8px;">
+            Dual BNO085 IMU Sensor Fusion: Base IMU measures boat disturbances for feedforward cancellation, while Platform IMU corrects residual dynamic error via closed-loop PID.
+          </div>
+          <div class="button-grid">
+            <button class="btn-secondary" id="btn-reset-neutral">Level Platform (0°)</button>
+            <button class="btn-secondary" onclick="sim.mode='sine_sweep'">Sine Chirp Test</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Panel 2: Manual Direct Tilt Override -->
+      <div id="tab-panel-manual" style="display: none; flex-direction: column; gap: 14px;">
+        <div class="control-group">
+          <div class="control-group-title">Direct Platform Attitude Override</div>
+          <div style="font-size: 11px; color: #9ca3af; margin-bottom: 12px;">
+            Directly command platform tilt. Inverse kinematics calculates exact required crank arm angles (alpha_roll, alpha_pitch).
+          </div>
+          <div class="control-item">
+            <div class="control-label-row">
+              <span class="control-name">Platform Roll (φ)</span>
+              <span class="control-val" id="val-manual-roll">0.0°</span>
+            </div>
+            <input type="range" id="slider-manual-roll" min="-13.0" max="13.0" step="0.2" value="0.0">
+          </div>
+          <div class="control-item">
+            <div class="control-label-row">
+              <span class="control-name">Platform Pitch (θ)</span>
+              <span class="control-val" id="val-manual-pitch">0.0°</span>
+            </div>
+            <input type="range" id="slider-manual-pitch" min="-13.0" max="13.0" step="0.2" value="0.0">
+          </div>
+          <button class="btn-secondary" style="width: 100%; margin-top: 8px;" onclick="document.getElementById('slider-manual-roll').value=0; document.getElementById('slider-manual-pitch').value=0; sim.manualPlatform.rollDeg=0; sim.manualPlatform.pitchDeg=0; document.getElementById('val-manual-roll').textContent='0.0°'; document.getElementById('val-manual-pitch').textContent='0.0°';">
+            Zero Both Axes
+          </button>
+        </div>
+      </div>
+
+      <!-- Panel 3: Autonomous Drone Landing -->
+      <div id="tab-panel-drone" style="display: none; flex-direction: column; gap: 14px;">
+        <div class="control-group">
+          <div class="control-group-title">Quadcopter Visual Guidance</div>
+          <div style="font-size: 11px; color: #9ca3af; margin-bottom: 10px;">
+            Autonomous drone uses downward camera to track the 300mm / 60mm nested AprilTag on the platform pad.
+          </div>
+          <button class="btn-primary" id="btn-drone-deploy" style="margin-bottom: 8px;">
+            🚀 Deploy Drone to Station (Hover)
+          </button>
+          <button class="btn-secondary" id="btn-drone-land" style="width: 100%; margin-bottom: 8px; border-color: var(--accent-emerald);">
+            🎯 Attempt Autonomous Landing
+          </button>
+          <button class="btn-secondary" id="btn-drone-abort" style="width: 100%; border-color: var(--accent-rose); color: #fb7185;">
+            ⛔ Emergency Abort / Wave-Off
+          </button>
+        </div>
+      </div>
+
+      <!-- Panel 4: CAD Inspection & Exploded View -->
+      <div id="tab-panel-cad" style="display: none; flex-direction: column; gap: 14px;">
+        <div class="control-group">
+          <div class="control-group-title">CAD Mechanism Inspector</div>
+          <div class="control-item">
+            <div class="control-label-row">
+              <span class="control-name">Exploded View Separation</span>
+              <span class="control-val" id="val-exploded-view">0%</span>
+            </div>
+            <input type="range" id="slider-exploded-view" min="0" max="100" step="1" value="0">
+          </div>
+          <div class="switch-row" style="margin-top: 10px;">
+            <span class="control-name">X-Ray Wireframe Mode</span>
+            <label class="switch">
+              <input type="checkbox" id="wireframe-toggle">
+              <span class="slider-switch"></span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </aside>
+
+  <!-- Right Floating HUD: Camera Views & PFD Gauges -->
+  <div class="viewport-hud">
+    <!-- Camera Preset Panel -->
+    <div class="hud-panel glass-panel">
+      <div class="hud-title">Camera Perspectives</div>
+      <div class="cam-btn-grid">
+        <button class="cam-btn active" data-cam="orbit">3D Orbit</button>
+        <button class="cam-btn" data-cam="pitch_view">Pitch View</button>
+        <button class="cam-btn" data-cam="roll_view">Roll View</button>
+        <button class="cam-btn" data-cam="top_view">Top Deck</button>
+        <button class="cam-btn" data-cam="deck_view">Ship Deck</button>
+        <button class="cam-btn" data-cam="drone_fpv">Drone FPV</button>
+      </div>
+    </div>
+
+    <!-- Dual Attitude Indicator Gauges (Base vs Platform) -->
+    <div class="hud-panel glass-panel">
+      <div class="hud-title">IMU Attitude Indicators</div>
+      <div class="instruments-box">
+        <div class="gauge-card">
+          <canvas id="gauge-base" class="gauge-canvas"></canvas>
+          <span class="gauge-label">Base IMU #1 (Boat)</span>
+          <span class="gauge-readout" id="hud-vessel-pitch">+0.0°</span>
+        </div>
+        <div class="gauge-card">
+          <canvas id="gauge-platform" class="gauge-canvas"></canvas>
+          <span class="gauge-label">Pad IMU #2 (Pad)</span>
+          <span class="gauge-readout" id="hud-plat-pitch" style="color: var(--accent-emerald);">+0.0°</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Drone Mission Status Overlay Card -->
+  <div class="drone-overlay-card glass-panel">
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+      <span style="font-size: 11px; font-weight: 700; color: #fff;">DRONE FLIGHT</span>
+      <span class="drone-status-tag tag-idle" id="drone-status-tag">IDLE</span>
+    </div>
+    <div id="drone-status-msg" style="font-size: 11px; color: #9ca3af; line-height: 1.3;">
+      Quadcopter standing by on hover.
+    </div>
+    <div style="display: flex; justify-content: space-between; font-size: 10px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 6px;">
+      <span style="color: #9ca3af;">Pad Clearance:</span>
+      <span id="drone-alt-val" style="font-family: monospace; font-weight: 700; color: var(--accent-cyan);">120 cm</span>
+    </div>
+  </div>
+
+  <!-- Bottom Telemetry & Strip Charts Panel -->
+  <footer class="telemetry-tray glass-panel">
+    <div class="telemetry-header">
+      <div class="telemetry-title">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+        </svg>
+        Real-Time Avionics Telemetry
+      </div>
+      <div class="telemetry-badges">
+        <div class="telem-stat">
+          <span style="color: #9ca3af;">Vessel:</span>
+          <span class="val" id="hud-vessel-roll" style="color: var(--accent-amber);">0.0°</span>
+        </div>
+        <div class="telem-stat">
+          <span style="color: #9ca3af;">Stabilized Deck:</span>
+          <span class="val" id="hud-plat-roll" style="color: var(--accent-cyan);">0.0°</span>
+        </div>
+        <div class="telem-stat">
+          <span style="color: #9ca3af;">Crank Pitch:</span>
+          <span class="val" id="hud-crank-pitch">0.0°</span>
+        </div>
+        <div class="telem-stat">
+          <span style="color: #9ca3af;">Crank Roll:</span>
+          <span class="val" id="hud-crank-roll">0.0°</span>
+        </div>
+        <div class="telem-stat">
+          <span style="color: #9ca3af;">RMS Error:</span>
+          <span class="val" id="hud-rms-error" style="color: var(--accent-emerald);">0.00°</span>
+        </div>
+        <div class="telem-stat">
+          <span style="color: #9ca3af;">Peak:</span>
+          <span class="val" id="hud-peak-error" style="color: var(--accent-rose);">0.0°</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="graphs-container">
+      <div class="chart-wrapper">
+        <div class="overlay-legend">
+          <div class="legend-item"><span class="legend-dot" style="background: #f59e0b;"></span>Vessel Roll</div>
+          <div class="legend-item"><span class="legend-dot" style="background: #f43f5e;"></span>Vessel Pitch</div>
+          <div class="legend-item"><span class="legend-dot" style="background: #06b6d4;"></span>Pad Roll (Stab)</div>
+          <div class="legend-item"><span class="legend-dot" style="background: #10b981;"></span>Pad Pitch (Stab)</div>
+        </div>
+        <canvas id="chart-attitude" class="chart-canvas"></canvas>
+      </div>
+
+      <div class="chart-wrapper">
+        <div class="overlay-legend">
+          <div class="legend-item"><span class="legend-dot" style="background: #38bdf8;"></span>Tracking Error (deg)</div>
+        </div>
+        <canvas id="chart-error" class="chart-canvas"></canvas>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Modal: CAD Engineering Specs & Kinematic Documentation -->
+  <div class="modal-backdrop" id="specs-modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 style="color: #fff; font-size: 15px; font-weight: 700; letter-spacing: 0.5px;">
+          NSDS PLATFORM CAD & KINEMATIC SPECIFICATIONS
+        </h3>
+        <button class="btn-icon" id="close-specs-btn" style="border:none;">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p>
+          Master assembly envelope and dimensional layout for the <strong>2-Axis Central-Pivot Self-Balancing Drone Landing Platform</strong>, modeled directly from the CAD master specifications in <code>Gemini Chat.pdf</code>.
+        </p>
+
+        <table class="specs-table">
+          <thead>
+            <tr>
+              <th>Kinematic Parameter</th>
+              <th>Metric (mm)</th>
+              <th>Imperial (in)</th>
+              <th>Description / CAD Reference</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Total Platform Width</strong></td>
+              <td>762 mm</td>
+              <td>30.00"</td>
+              <td>Regular Octagonal landing deck flat-to-flat span</td>
+            </tr>
+            <tr>
+              <td><strong>Deck Height at Level (0° Tilt)</strong></td>
+              <td>185 mm</td>
+              <td>7.28"</td>
+              <td>Base plate top surface to underside of plywood sub-base</td>
+            </tr>
+            <tr>
+              <td><strong>Central U-Joint Pivot Center (Z_pivot)</strong></td>
+              <td>170 mm</td>
+              <td>6.69"</td>
+              <td>Universal Joint cross-pin height above base plate (Cardan Joint)</td>
+            </tr>
+            <tr>
+              <td><strong>Upper Pushrod Attachment Radius (R)</strong></td>
+              <td>175 mm</td>
+              <td>6.89"</td>
+              <td>Radial distance from (0,0) to upper Heim ball-joint centers</td>
+            </tr>
+            <tr>
+              <td><strong>Pitch Pushrod Upper Coordinate</strong></td>
+              <td>(0, +175, 170) mm</td>
+              <td>(0, +6.89", 6.69")</td>
+              <td>12 O'Clock position under plywood sub-base</td>
+            </tr>
+            <tr>
+              <td><strong>Roll Pushrod Upper Coordinate</strong></td>
+              <td>(+175, 0, 170) mm</td>
+              <td>(+6.89", 0, 6.69")</td>
+              <td>3 O'Clock position under plywood sub-base (90° orthogonal)</td>
+            </tr>
+            <tr>
+              <td><strong>Motor Output Shaft Height (Z_shaft)</strong></td>
+              <td>35 mm</td>
+              <td>1.38"</td>
+              <td>Centerline of gearbox shaft above base plate</td>
+            </tr>
+            <tr>
+              <td><strong>Crank Arm Effective Radius (r)</strong></td>
+              <td>40 mm</td>
+              <td>1.57"</td>
+              <td>Motor shaft center to lower rod-end ball center</td>
+            </tr>
+            <tr>
+              <td><strong>Pushrod Center-to-Center Length (L)</strong></td>
+              <td>135 mm</td>
+              <td>5.31"</td>
+              <td>Equal to Z_pivot - Z_shaft (crank is horizontal 0° when level)</td>
+            </tr>
+            <tr>
+              <td><strong>Motor Shaft Axis Offset</strong></td>
+              <td>135 mm</td>
+              <td>5.31"</td>
+              <td>Radial distance of crank tip (175 - 40 mm) so pushrod is vertical at 0°</td>
+            </tr>
+            <tr>
+              <td><strong>Max Operational Tilt Range</strong></td>
+              <td>±13.0°</td>
+              <td>±13.0°</td>
+              <td>Achieved at ~±80° motor crank arm rotation</td>
+            </tr>
+            <tr>
+              <td><strong>Mechanical Hard Stops</strong></td>
+              <td>±15.0°</td>
+              <td>±15.0°</td>
+              <td>4x rubber bumper posts at R = 190 mm along ±X and ±Y</td>
+            </tr>
+            <tr>
+              <td><strong>Actuators</strong></td>
+              <td colspan="3">2x RATTMMOTOR 17HS4401G-PG5.18 planetary geared NEMA 17 steppers (5.18:1 ratio)</td>
+            </tr>
+            <tr>
+              <td><strong>Avionics & Sensor Fusion</strong></td>
+              <td colspan="3">Teensy 4.1 microcontroller, 2x TB6600 stepper drivers, 2x BNO085 9-DOF IMUs</td>
+            </tr>
+            <tr>
+              <td><strong>Visual Landing Target</strong></td>
+              <td colspan="3">300 mm outer AprilTag + 60 mm inner nested AprilTag for continuous long & short range docking</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Application Modular Scripts -->
+  <script src="js/kinematics.js"></script>
+  <script src="js/simulation.js"></script>
+  <script src="js/scene.js"></script>
+  <script src="js/telemetry.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
