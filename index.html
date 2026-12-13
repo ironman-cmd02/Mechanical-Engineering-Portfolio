@@ -807,7 +807,7 @@
 
                 <div class="glass-card rounded-2xl p-4 space-y-3">
                     <div class="media-frame aspect-video">
-                        <img src="tmp_e8119d13-d63c-4b26-a214-28cb94c4a0d0.jpg" alt="NSDS Platform Build" data-ext-idx="0" onerror="const exts=['png','jpeg','webp']; let i=parseInt(this.dataset.extIdx||'0'); if(i<exts.length){this.dataset.extIdx=i+1; this.src='tmp_e8119d13-d63c-4b26-a214-28cb94c4a0d0.'+exts[i];}" onclick="openLightbox(this.src, 'NSDS Platform Build')" class="w-full h-full object-cover cursor-zoom-in hover:scale-[1.02] transition-transform">
+                        <img src="tmp_e8119d13-d63c-4b26-a214-28cb94c4a0d0.jpeg" alt="NSDS Platform Build" data-ext-idx="0" onerror="const exts=['png','jpeg','webp']; let i=parseInt(this.dataset.extIdx||'0'); if(i<exts.length){this.dataset.extIdx=i+1; this.src='tmp_e8119d13-d63c-4b26-a214-28cb94c4a0d0.'+exts[i];}" onclick="openLightbox(this.src, 'NSDS Platform Build')" class="w-full h-full object-cover cursor-zoom-in hover:scale-[1.02] transition-transform">
                     </div>
                     <div class="flex items-center justify-between text-xs font-mono text-zinc-400">
                         <span>NSDS_BUILD_PHOTO</span>
@@ -2481,6 +2481,7 @@
                 backBtn.classList.toggle('inline-flex', !onCover);
                 window.scrollTo({ top: 0, behavior: 'smooth' });
                 setTimeout(initScrollReveal, 60);
+                document.querySelectorAll('main:not(.hidden) iframe').forEach(f => { try { f.contentWindow.dispatchEvent(new Event('resize')); } catch(e){} });
             };
             if (document.startViewTransition && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
                 document.startViewTransition(applyView);
