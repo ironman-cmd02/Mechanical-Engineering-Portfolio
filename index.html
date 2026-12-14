@@ -2436,6 +2436,148 @@
                 <iframe src="stallion_vtol_cfd_sim.html" title="Stallion VTOL CFD Simulation" class="w-full h-[640px] sm:h-[720px] rounded-xl bg-[#0a0e17] border-0" loading="lazy"></iframe>
             </div>
         </section>
+
+        <!-- VTOL Performance Goals & Engineering Targets -->
+        <section id="vtol-goals" class="scroll-mt-24 space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between border-b border-white/[0.08] pb-4 gap-2">
+                <div>
+                    <span class="text-[11px] font-mono uppercase tracking-widest text-[#CEB888]">01 // Engineering Targets</span>
+                    <h2 class="text-2xl sm:text-3xl font-bold text-white mt-1 font-display">Performance Goals &amp; Flight Envelope</h2>
+                </div>
+                <span class="text-xs font-mono text-zinc-400">1340 mm Span &bull; 26.5 dm&sup2; Eppler E205 &bull; ~2,100 g AUW</span>
+            </div>
+
+            <!-- Key Telemetry KPIs -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="glass-card p-5 space-y-1">
+                    <span class="text-[11px] font-mono uppercase text-zinc-400">Target AUW</span>
+                    <div class="text-2xl font-bold font-mono text-white">2,100 g</div>
+                    <p class="text-[11px] text-zinc-400">79 g/dm&sup2; wing loading (&le; 2,350 g limit)</p>
+                </div>
+                <div class="glass-card p-5 space-y-1">
+                    <span class="text-[11px] font-mono uppercase text-zinc-400">Hover TWR (3&times; 2807)</span>
+                    <div class="text-2xl font-bold font-mono text-[#CEB888]">1.9 : 1 &ndash; 2.2 : 1</div>
+                    <p class="text-[11px] text-zinc-400">4,050&ndash;4,650 g static thrust @ 4S</p>
+                </div>
+                <div class="glass-card p-5 space-y-1">
+                    <span class="text-[11px] font-mono uppercase text-zinc-400">Optimal Cruise</span>
+                    <div class="text-2xl font-bold font-mono text-accent-cyan">60&ndash;70 km/h</div>
+                    <p class="text-[11px] text-zinc-400">35&ndash;45% throttle (front 2 motors)</p>
+                </div>
+                <div class="glass-card p-5 space-y-1">
+                    <span class="text-[11px] font-mono uppercase text-zinc-400">Max Endurance (4S3P)</span>
+                    <div class="text-2xl font-bold font-mono text-emerald-400">70&ndash;75 min</div>
+                    <p class="text-[11px] text-zinc-400">~70&ndash;75 km range (10.5 Ah Li-Ion)</p>
+                </div>
+            </div>
+
+            <!-- Weight Budget & Hover/Cruise Targets -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="glass-panel rounded-[8px] overflow-hidden">
+                    <div class="px-5 py-3.5 border-b border-white/[0.08] flex items-center justify-between">
+                        <span class="text-xs font-mono uppercase tracking-wider text-[#CEB888]">All-Up Weight (AUW) Budget</span>
+                        <span class="text-[11px] font-mono text-zinc-400">TARGET: 1,850&ndash;2,400 g</span>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs sm:text-sm">
+                            <thead class="bg-[#0a0a0c] text-zinc-400 font-mono text-[11px] uppercase border-b border-white/[0.08]">
+                                <tr>
+                                    <th class="px-4 py-2.5">Subsystem</th>
+                                    <th class="px-4 py-2.5 text-right">Est. Mass</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-white/[0.06] text-zinc-300">
+                                <tr><td class="px-4 py-2.5">Printed Airframe (LW-PLA + PETG)</td><td class="px-4 py-2.5 text-right font-mono">780 &ndash; 900 g</td></tr>
+                                <tr><td class="px-4 py-2.5">Carbon Spars &amp; Hardware</td><td class="px-4 py-2.5 text-right font-mono">150 &ndash; 180 g</td></tr>
+                                <tr><td class="px-4 py-2.5">Propulsion (3&times; 2807 + 3&times; 45A + 7&quot; Props)</td><td class="px-4 py-2.5 text-right font-mono">260 &ndash; 300 g</td></tr>
+                                <tr><td class="px-4 py-2.5">Servos (4&times; 929MG + 2&times; Tilt MG)</td><td class="px-4 py-2.5 text-right font-mono">110 &ndash; 130 g</td></tr>
+                                <tr><td class="px-4 py-2.5">Avionics (F405 Wing, GPS, ELRS, VTX)</td><td class="px-4 py-2.5 text-right font-mono">110 &ndash; 160 g</td></tr>
+                                <tr><td class="px-4 py-2.5">Battery (4S LiPo / 4S3P Li-Ion)</td><td class="px-4 py-2.5 text-right font-mono">300 &ndash; 650 g</td></tr>
+                                <tr class="bg-[#16161a] font-semibold text-white"><td class="px-4 py-2.5">Target Total AUW (Sweet Spot)</td><td class="px-4 py-2.5 text-right font-mono text-[#CEB888]">~2,100 g</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="glass-panel rounded-[8px] overflow-hidden">
+                    <div class="px-5 py-3.5 border-b border-white/[0.08] flex items-center justify-between">
+                        <span class="text-xs font-mono uppercase tracking-wider text-accent-cyan">Flight Phase &amp; Battery Matrix</span>
+                        <span class="text-[11px] font-mono text-zinc-400">CG: 60 mm ROOT LE</span>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs sm:text-sm">
+                            <thead class="bg-[#0a0a0c] text-zinc-400 font-mono text-[11px] uppercase border-b border-white/[0.08]">
+                                <tr>
+                                    <th class="px-4 py-2.5">Metric / Pack</th>
+                                    <th class="px-4 py-2.5 text-right">Target</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-white/[0.06] text-zinc-300">
+                                <tr><td class="px-4 py-2.5">Hover Throttle / Current Draw</td><td class="px-4 py-2.5 text-right font-mono">45&ndash;55% (24&ndash;32 A)</td></tr>
+                                <tr><td class="px-4 py-2.5">VTOL Climb Rate / Yaw Authority</td><td class="px-4 py-2.5 text-right font-mono">4&ndash;6 m/s &bull; 90&ndash;120&deg;/s</td></tr>
+                                <tr><td class="px-4 py-2.5">Stall / Min Transition Airspeed</td><td class="px-4 py-2.5 text-right font-mono">10&ndash;11 m/s &rarr; 12 m/s</td></tr>
+                                <tr><td class="px-4 py-2.5">Transition Duration (Q_TILT_MAX 45&deg;)</td><td class="px-4 py-2.5 text-right font-mono">6 &ndash; 8 s</td></tr>
+                                <tr><td class="px-4 py-2.5">4S 4000 mAh LiPo (~380 g)</td><td class="px-4 py-2.5 text-right font-mono text-white">~22&ndash;25 min (20&ndash;24 km)</td></tr>
+                                <tr><td class="px-4 py-2.5">4S2P 7000 mAh Li-Ion</td><td class="px-4 py-2.5 text-right font-mono text-white">~45&ndash;50 min (45&ndash;50 km)</td></tr>
+                                <tr><td class="px-4 py-2.5">4S3P 10,500 mAh Li-Ion (Max Spec)</td><td class="px-4 py-2.5 text-right font-mono text-[#CEB888]">~70&ndash;75 min (70&ndash;75 km)</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Stallion VTOL (V2) Complete Bill of Materials -->
+        <section id="vtol-bom" class="scroll-mt-24 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/[0.08] pb-4">
+                <div>
+                    <span class="text-[11px] font-mono uppercase tracking-widest text-[#CEB888]">02 // Hardware &amp; Airframe</span>
+                    <h2 class="text-2xl sm:text-3xl font-bold text-white mt-1 font-display">Stallion VTOL (V2) — Bill of Materials</h2>
+                </div>
+                <div class="relative w-full sm:w-72">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500 text-xs"></i>
+                    <input id="filter-vtol-input" type="text" onkeyup="filterBomTable('filter-vtol-input', 'bom-vtol-table')" placeholder="Filter VTOL BOM..." class="w-full pl-9 pr-3 py-2 rounded-[6px] bg-[#0a0a0c] border border-white/[0.12] focus:border-[#CEB888] text-xs font-mono text-white placeholder-zinc-500 focus:outline-none">
+                </div>
+            </div>
+
+            <div class="glass-panel rounded-[8px] overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table id="bom-vtol-table" class="w-full text-left text-xs sm:text-sm">
+                        <thead class="bg-[#0a0a0c] text-zinc-400 font-mono text-[11px] uppercase border-b border-white/[0.08]">
+                            <tr>
+                                <th class="px-4 py-3">Category</th>
+                                <th class="px-4 py-3">Component / Material</th>
+                                <th class="px-4 py-3">Qty</th>
+                                <th class="px-4 py-3">Spec &amp; Location / Notes</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-white/[0.06] text-zinc-300">
+                            <tr class="hover:bg-white/[0.02]"><td class="px-4 py-2.5 font-mono text-xs text-[#CEB888]">Filament</td><td class="px-4 py-2.5 font-medium text-white">LW-PLA (1 kg spool)</td><td class="px-4 py-2.5 font-mono">1&ndash;1.2 spools</td><td class="px-4 py-2.5">Fuselage, VTOL wings (WING 1/2), WING 3, winglets, ailerons, V-tail</td></tr>
+                            <tr class="hover:bg-white/[0.02]"><td class="px-4 py-2.5 font-mono text-xs text-[#CEB888]">Filament</td><td class="px-4 py-2.5 font-medium text-white">PETG / PETG-CF</td><td class="px-4 py-2.5 font-mono">~250&ndash;350 g</td><td class="px-4 py-2.5">BOOM L/R, MOTOR MOUNT FRONT (&times;2, 100% infill), MOTOR MOUNT TAIL, locks</td></tr>
+                            <tr class="hover:bg-white/[0.02]"><td class="px-4 py-2.5 font-mono text-xs text-accent-cyan">Carbon</td><td class="px-4 py-2.5 font-medium text-white">10 mm &times; 800 mm Carbon Tube</td><td class="px-4 py-2.5 font-mono">1</td><td class="px-4 py-2.5">Main Wing Spar (fuselage &amp; front VTOL booms)</td></tr>
+                            <tr class="hover:bg-white/[0.02]"><td class="px-4 py-2.5 font-mono text-xs text-accent-cyan">Carbon</td><td class="px-4 py-2.5 font-medium text-white">8 mm &times; 600 mm Carbon Tube</td><td class="px-4 py-2.5 font-mono">1</td><td class="px-4 py-2.5">Secondary Wing Spar</td></tr>
+                            <tr class="hover:bg-white/[0.02]"><td class="px-4 py-2.5 font-mono text-xs text-accent-cyan">Carbon</td><td class="px-4 py-2.5 font-medium text-white">6 mm &times; 430 mm Carbon Tube</td><td class="px-4 py-2.5 font-mono">2</td><td class="px-4 py-2.5">Outer Wing Spars (left &amp; right)</td></tr>
+                            <tr class="hover:bg-white/[0.02]"><td class="px-4 py-2.5 font-mono text-xs text-accent-cyan">Carbon</td><td class="px-4 py-2.5 font-medium text-white">16 mm &times; 435 mm Carbon Tube</td><td class="px-4 py-2.5 font-mono">1</td><td class="px-4 py-2.5">Tail Boom (V-Tail + rear VTOL Motor 4 mount)</td></tr>
+                            <tr class="hover:bg-white/[0.02]"><td class="px-4 py-2.5 font-mono text-xs text-accent-cyan">Carbon</td><td class="px-4 py-2.5 font-medium text-white">4 mm &times; 260 mm Carbon Tube</td><td class="px-4 py-2.5 font-mono">4</td><td class="px-4 py-2.5">V-Tail Spars (2 per stabilizer)</td></tr>
+                            <tr class="hover:bg-white/[0.02]"><td class="px-4 py-2.5 font-mono text-xs text-emerald-400">Propulsion</td><td class="px-4 py-2.5 font-medium text-white">Brushless Motors (2807 1300KV)</td><td class="px-4 py-2.5 font-mono">3</td><td class="px-4 py-2.5">Emax ECOII 2807 / T-Motor F90 1300KV (M1 Front R, M2 Front L, M4 Tail)</td></tr>
+                            <tr class="hover:bg-white/[0.02]"><td class="px-4 py-2.5 font-mono text-xs text-emerald-400">Propulsion</td><td class="px-4 py-2.5 font-medium text-white">45A BLHeli32 ESCs</td><td class="px-4 py-2.5 font-mono">3</td><td class="px-4 py-2.5">Emax Formula 45A / Lumenier 51A (DSHOT1200 capable)</td></tr>
+                            <tr class="hover:bg-white/[0.02]"><td class="px-4 py-2.5 font-mono text-xs text-emerald-400">Propulsion</td><td class="px-4 py-2.5 font-medium text-white">7&quot; Propellers (7&times;4 / 7&times;5 / 7&times;6)</td><td class="px-4 py-2.5 font-mono">2 CCW, 1 CW</td><td class="px-4 py-2.5">M1 = CW, M2 = CCW, M4 = CCW (+ spare sets)</td></tr>
+                            <tr class="hover:bg-white/[0.02]"><td class="px-4 py-2.5 font-mono text-xs text-emerald-400">Propulsion</td><td class="px-4 py-2.5 font-medium text-white">Metal-Gear Tilt Servos</td><td class="px-4 py-2.5 font-mono">2</td><td class="px-4 py-2.5">PowerHD 1810MG / GDW DS041MG (S8 Front L, S9 Front R)</td></tr>
+                            <tr class="hover:bg-white/[0.02]"><td class="px-4 py-2.5 font-mono text-xs text-emerald-400">Propulsion</td><td class="px-4 py-2.5 font-medium text-white">3&times;8&times;4 mm Flange Bearings (F693ZZ)</td><td class="px-4 py-2.5 font-mono">2</td><td class="px-4 py-2.5">1 per front boom opposite tilt servo horn</td></tr>
+                            <tr class="hover:bg-white/[0.02]"><td class="px-4 py-2.5 font-mono text-xs text-purple-400">Avionics</td><td class="px-4 py-2.5 font-medium text-white">SpeedyBee F405 Wing FC</td><td class="px-4 py-2.5 font-mono">1</td><td class="px-4 py-2.5">ArduPilot Plane (QuadPlane) &ge; 9 PWM outputs (S1&ndash;S9)</td></tr>
+                            <tr class="hover:bg-white/[0.02]"><td class="px-4 py-2.5 font-mono text-xs text-purple-400">Avionics</td><td class="px-4 py-2.5 font-medium text-white">Matek M10Q-5883 GPS + Compass</td><td class="px-4 py-2.5 font-mono">1</td><td class="px-4 py-2.5">Essential for QLOITER, QRTL, and hover heading</td></tr>
+                            <tr class="hover:bg-white/[0.02]"><td class="px-4 py-2.5 font-mono text-xs text-purple-400">Avionics</td><td class="px-4 py-2.5 font-medium text-white">Matek ASPD-4525 / DLVR Pitot</td><td class="px-4 py-2.5 font-mono">1</td><td class="px-4 py-2.5">Enforces safe ARSPD_FBW_MIN = 12 m/s transition</td></tr>
+                            <tr class="hover:bg-white/[0.02]"><td class="px-4 py-2.5 font-mono text-xs text-purple-400">Avionics</td><td class="px-4 py-2.5 font-medium text-white">Corona 929MG Surface Servos</td><td class="px-4 py-2.5 font-mono">4</td><td class="px-4 py-2.5">S1/S2 (Ailerons L/R), S3/S4 (V-Tail L/R)</td></tr>
+                            <tr class="hover:bg-white/[0.02]"><td class="px-4 py-2.5 font-mono text-xs text-purple-400">Avionics</td><td class="px-4 py-2.5 font-medium text-white">Matek R24-D ELRS Receiver</td><td class="px-4 py-2.5 font-mono">1</td><td class="px-4 py-2.5">Diversity RX with 3-pos mode, arming, and RTL switches</td></tr>
+                            <tr class="hover:bg-white/[0.02]"><td class="px-4 py-2.5 font-mono text-xs text-purple-400">Avionics</td><td class="px-4 py-2.5 font-medium text-white">4S Battery Pack (XT60)</td><td class="px-4 py-2.5 font-mono">1+</td><td class="px-4 py-2.5">4S 4000&ndash;5000 mAh LiPo (testing) or 4S3P 10.5 Ah Li-Ion (endurance)</td></tr>
+                            <tr class="hover:bg-white/[0.02]"><td class="px-4 py-2.5 font-mono text-xs text-zinc-400">Hardware</td><td class="px-4 py-2.5 font-medium text-white">M3 Heat-Set Inserts &amp; Screws</td><td class="px-4 py-2.5 font-mono">19+ / 25+</td><td class="px-4 py-2.5">OD 5&times;5 mm inserts, 8&ndash;16 mm screws (2&times; 15 mm front tilt pivots), 6+ nuts, 4+ washers</td></tr>
+                            <tr class="hover:bg-white/[0.02]"><td class="px-4 py-2.5 font-mono text-xs text-zinc-400">Hardware</td><td class="px-4 py-2.5 font-medium text-white">CA Hinges, Horns, Pushrods &amp; Springs</td><td class="px-4 py-2.5 font-mono">14 / 4 / 2</td><td class="px-4 py-2.5">25&times;20 mm hinges, 1.2 mm steel pushrods, 2&times; hatch lock springs, 2&times; velcro straps</td></tr>
+                            <tr class="hover:bg-white/[0.02]"><td class="px-4 py-2.5 font-mono text-xs text-zinc-400">Wiring</td><td class="px-4 py-2.5 font-medium text-white">14&ndash;16 AWG Wire, XT60, Extensions</td><td class="px-4 py-2.5 font-mono">6+ ext.</td><td class="px-4 py-2.5">15&ndash;50 cm servo/ESC extensions, Low-ESR cap, CA glue, fiberglass/epoxy, Blue Loctite</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
     </main>
 
     <footer class="glass-panel border-t border-purdue-gold/20 mt-16 py-8">
