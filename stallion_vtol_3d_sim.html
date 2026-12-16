@@ -1,0 +1,1081 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Flightory Stallion VTOL — Real CAD PBR 3D Simulator</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <script src="stallion_vtol_cad.js"></script>
+  <style>
+    :root {
+      --background: #0b0f17;
+      --foreground: #e6edf3;
+      --card: #121824;
+      --border: #253042;
+      --primary: #3b82f6;
+      --primary-foreground: #ffffff;
+      --secondary: #1c2536;
+      --muted-foreground: #94a3b8;
+      --link: #60a5fa;
+      --error: #f87171;
+    }
+    html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; font-family: system-ui, -apple-system, sans-serif; }
+    canvas { display: block; touch-action: none; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased flex flex-col h-screen select-none">
+
+  <!-- Top Telemetry Header -->
+  <header class="flex flex-wrap items-center justify-between gap-3 px-4 py-2 border-b border-[var(--border)] bg-[var(--card)] shrink-0">
+    <div class="flex items-center gap-3">
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="text-sm font-semibold tracking-tight">Flightory Stallion VTOL — Real CAD 3D Simulator</h1>
+          <span id="modeBadge" class="px-2 py-0.5 rounded-full text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]">Q-HOVER</span>
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)]">93.8k-Tri STL CAD Mesh · PCF Soft Shadows · Cook-Torrance GGX PBR + ACES Bloom</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-4 text-xs tabular-nums">
+      <div class="flex flex-col items-end">
+        <span class="text-[var(--muted-foreground)]">Altitude (AGL)</span>
+        <span id="hudAlt" class="font-mono font-semibold text-sm">4.0 m</span>
+      </div>
+      <div class="flex flex-col items-end">
+        <span class="text-[var(--muted-foreground)]">Airspeed</span>
+        <span id="hudSpeed" class="font-mono font-semibold text-sm">0.0 m/s (0 km/h)</span>
+      </div>
+      <div class="flex flex-col items-end">
+        <span class="text-[var(--muted-foreground)]">Tilt Angle</span>
+        <span id="hudTilt" class="font-mono font-semibold text-sm">0.0°</span>
+      </div>
+      <div class="flex flex-col items-end">
+        <span class="text-[var(--muted-foreground)]">Wing / Rotor Lift</span>
+        <span id="hudLiftSplit" class="font-mono font-semibold text-sm">0% / 100%</span>
+      </div>
+      <div class="flex flex-col items-end">
+        <span class="text-[var(--muted-foreground)]">Est. Draw (4S)</span>
+        <span id="hudPower" class="font-mono font-semibold text-sm">24.8 A (367 W)</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="flex flex-1 min-h-0 flex-col lg:flex-row">
+    <!-- 3D Viewport -->
+    <main class="relative flex-1 min-h-[320px] bg-[var(--background)] overflow-hidden">
+      <canvas id="glCanvas" class="w-full h-full"></canvas>
+
+      <div class="absolute top-3 left-3 flex flex-wrap items-center gap-1.5">
+        <button id="btnModeLift" type="button"
+          class="px-2.5 py-1.5 rounded-md text-xs font-medium border border-[var(--border)] bg-[var(--card)]/90 backdrop-blur hover:bg-[var(--secondary)] transition cursor-pointer">
+          Mode: Orbit Camera (Hold Shift = Move Up/Down)
+        </button>
+        <div class="flex items-center rounded-md border border-[var(--border)] bg-[var(--card)]/90 backdrop-blur overflow-hidden text-xs">
+          <button data-cam="hero" class="cam-btn px-2.5 py-1.5 hover:bg-[var(--secondary)] cursor-pointer font-medium">3/4 Hero</button>
+          <button data-cam="side" class="cam-btn px-2.5 py-1.5 border-l border-[var(--border)] hover:bg-[var(--secondary)] cursor-pointer">Side (Tilt)</button>
+          <button data-cam="top" class="cam-btn px-2.5 py-1.5 border-l border-[var(--border)] hover:bg-[var(--secondary)] cursor-pointer">Top</button>
+          <button data-cam="front" class="cam-btn px-2.5 py-1.5 border-l border-[var(--border)] hover:bg-[var(--secondary)] cursor-pointer">Front Nacelle</button>
+        </div>
+      </div>
+
+      <div class="absolute bottom-3 left-3 px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--card)]/85 backdrop-blur text-xs text-[var(--muted-foreground)] space-y-1 pointer-events-none">
+        <div class="flex flex-wrap items-center gap-3">
+          <span><strong class="text-[var(--foreground)]">Drag:</strong> Orbit (Shift+Drag: Move Up/Down)</span>
+          <span><strong class="text-[var(--foreground)]">Scroll:</strong> Zoom</span>
+          <span><strong class="text-[var(--foreground)]">W/S or ↑/↓:</strong> Altitude</span>
+          <span><strong class="text-[var(--foreground)]">Space:</strong> Transition</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-4">
+          <span class="flex items-center gap-1.5"><span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400"></span> Rotor Thrust</span>
+          <span class="flex items-center gap-1.5"><span class="inline-block w-2.5 h-2.5 rounded-full bg-sky-400"></span> Wing Aero Lift</span>
+          <span class="flex items-center gap-1.5"><span class="inline-block w-2.5 h-2.5 rounded-full bg-amber-400"></span> CG (60mm)</span>
+        </div>
+      </div>
+
+      <div class="hidden sm:flex absolute top-3 right-3 flex-col gap-1.5 p-2.5 rounded-md border border-[var(--border)] bg-[var(--card)]/90 backdrop-blur text-xs tabular-nums min-w-[185px]">
+        <div class="font-semibold text-[var(--foreground)] border-b border-[var(--border)] pb-1">Motor &amp; Channel Monitor</div>
+        <div class="flex justify-between gap-3"><span class="text-[var(--muted-foreground)]">M1 Front-R (CW · S5)</span><span id="rpmM1" class="font-mono font-medium">68%</span></div>
+        <div class="flex justify-between gap-3"><span class="text-[var(--muted-foreground)]">M2 Front-L (CCW · S6)</span><span id="rpmM2" class="font-mono font-medium">68%</span></div>
+        <div class="flex justify-between gap-3"><span class="text-[var(--muted-foreground)]">M4 Tail (CCW · S7)</span><span id="rpmM4" class="font-mono font-medium">64%</span></div>
+        <div class="flex justify-between gap-3 pt-1 border-t border-[var(--border)]"><span class="text-[var(--muted-foreground)]">Tilt L/R (S8/S9)</span><span id="tiltLR" class="font-mono font-medium">0° / 0°</span></div>
+      </div>
+    </main>
+
+    <!-- Controls Sidebar -->
+    <aside class="w-full lg:w-[340px] border-t lg:border-t-0 lg:border-l border-[var(--border)] bg-[var(--card)] p-4 overflow-y-auto space-y-4 shrink-0">
+      <section class="space-y-2.5 pb-3 border-b border-[var(--border)]">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">1. Vertical Position (Up / Down)</h2>
+          <span id="valAlt" class="text-xs font-mono font-semibold tabular-nums">4.0 m</span>
+        </div>
+        <input id="sliderAlt" type="range" min="0" max="20" step="0.1" value="4.0" class="w-full accent-[var(--primary)] cursor-pointer" />
+        <div class="grid grid-cols-4 gap-1.5 text-xs">
+          <button id="btnAltDown" type="button" class="px-2 py-1.5 rounded border border-[var(--border)] hover:bg-[var(--secondary)] font-medium cursor-pointer">▼ Down</button>
+          <button id="btnAltUp" type="button" class="px-2 py-1.5 rounded border border-[var(--border)] hover:bg-[var(--secondary)] font-medium cursor-pointer">▲ Up</button>
+          <button id="btnAltLand" type="button" class="px-2 py-1.5 rounded border border-[var(--border)] hover:bg-[var(--secondary)] cursor-pointer">Land (0m)</button>
+          <button id="btnAltHover" type="button" class="px-2 py-1.5 rounded border border-[var(--border)] hover:bg-[var(--secondary)] cursor-pointer">Hover (6m)</button>
+        </div>
+      </section>
+
+      <section class="space-y-2.5 pb-3 border-b border-[var(--border)]">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">2. Tilt Mechanism &amp; Transition</h2>
+          <span id="valTilt" class="text-xs font-mono font-semibold tabular-nums">0° (Vertical)</span>
+        </div>
+        <input id="sliderTilt" type="range" min="0" max="90" step="0.5" value="0" class="w-full accent-[var(--primary)] cursor-pointer" />
+        <div class="flex justify-between text-[11px] text-[var(--muted-foreground)]">
+          <span>0° Hover</span><span>45° Wait (12 m/s)</span><span>90° Cruise</span>
+        </div>
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button id="btnAutoTrans" type="button" class="px-3 py-2 rounded-md text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition cursor-pointer">▶ Transition to Cruise</button>
+          <button id="btnPreset45" type="button" class="px-3 py-2 rounded-md text-xs font-medium border border-[var(--border)] hover:bg-[var(--secondary)] transition cursor-pointer">Set 45° Stage</button>
+        </div>
+        <div class="space-y-1">
+          <div class="flex justify-between text-xs text-[var(--muted-foreground)]">
+            <span id="transStatus">Q-Hover: All 3 motors providing lift</span>
+            <span id="transPct" class="font-mono tabular-nums">0%</span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-[var(--secondary)] overflow-hidden">
+            <div id="transBar" class="h-full bg-[var(--primary)] transition-all duration-150" style="width: 0%"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="space-y-2.5 pb-3 border-b border-[var(--border)]">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">3. Vectored Yaw &amp; Surfaces</h2>
+          <button id="btnResetControls" type="button" class="text-xs text-[var(--link)] hover:underline cursor-pointer">Center All</button>
+        </div>
+        <div class="space-y-1">
+          <div class="flex justify-between text-xs"><span class="text-[var(--muted-foreground)]">Hover Yaw Tilt (Q_TILT_YAW_ANGLE ±15°)</span><span id="valYaw" class="font-mono tabular-nums">0°</span></div>
+          <input id="sliderYaw" type="range" min="-15" max="15" step="0.5" value="0" class="w-full accent-[var(--primary)] cursor-pointer" />
+        </div>
+        <div class="space-y-1">
+          <div class="flex justify-between text-xs"><span class="text-[var(--muted-foreground)]">Aileron Roll Deflection (CH1 / CH2)</span><span id="valRoll" class="font-mono tabular-nums">0°</span></div>
+          <input id="sliderRoll" type="range" min="-25" max="25" step="1" value="0" class="w-full accent-[var(--primary)] cursor-pointer" />
+        </div>
+        <div class="space-y-1">
+          <div class="flex justify-between text-xs"><span class="text-[var(--muted-foreground)]">V-Tail Pitch Deflection (CH3 / CH4)</span><span id="valPitch" class="font-mono tabular-nums">0°</span></div>
+          <input id="sliderPitch" type="range" min="-25" max="25" step="1" value="0" class="w-full accent-[var(--primary)] cursor-pointer" />
+        </div>
+      </section>
+
+      <section class="space-y-2 text-xs">
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">4. Lighting &amp; VFX</h2>
+        <label class="flex items-center justify-between cursor-pointer py-0.5"><span>Show 3D Thrust &amp; Wing Lift Vectors</span><input id="chkVectors" type="checkbox" checked class="accent-[var(--primary)] w-4 h-4 cursor-pointer" /></label>
+        <label class="flex items-center justify-between cursor-pointer py-0.5"><span>Show Downwash &amp; Wingtip Trails</span><input id="chkVFX" type="checkbox" checked class="accent-[var(--primary)] w-4 h-4 cursor-pointer" /></label>
+        <label class="flex items-center justify-between cursor-pointer py-0.5"><span>Show Airfield Runway &amp; Sky</span><input id="chkGrid" type="checkbox" checked class="accent-[var(--primary)] w-4 h-4 cursor-pointer" /></label>
+        <label class="flex items-center justify-between cursor-pointer py-0.5"><span>Show CG Marker (60mm Root)</span><input id="chkCG" type="checkbox" checked class="accent-[var(--primary)] w-4 h-4 cursor-pointer" /></label>
+      </section>
+    </aside>
+  </div>
+
+<script>
+(() => {
+  const state = {
+    altitude: 4.0, targetAlt: 4.0,
+    tiltDeg: 0.0, targetTiltDeg: 0.0,
+    yawVectorDeg: 0.0, aileronDeg: 0.0, vtailPitchDeg: 0.0,
+    airspeedMs: 0.0, aircraftPitchDeg: 0, aircraftYawRad: 0,
+    autoTransition: null, dragMode: 'orbit',
+    showVectors: true, showVFX: true, showGrid: true, showCG: true,
+    camYaw: -2.45, camPitch: 0.24, camDist: 1.75,
+    propAngleM1: 0, propAngleM2: 0, propAngleM4: 0,
+    groundScrollZ: 0, timeSec: 0
+  };
+  const CRUISE_SPEED_MS = 18.0, MIN_TRANSITION_MS = 12.0;
+
+  const canvas = document.getElementById('glCanvas');
+  const gl = canvas.getContext('webgl2', { antialias: true, alpha: false });
+  if (!gl) return;
+  const hasColorBufFloat = !!gl.getExtension('EXT_color_buffer_float');
+
+  const shadowVS = `#version 300 es
+  precision highp float;
+  layout(location=0) in vec3 aPos;
+  uniform mat4 uLightMVP;
+  void main() { gl_Position = uLightMVP * vec4(aPos, 1.0); }`;
+  const shadowFS = `#version 300 es
+  precision highp float;
+  void main() {}`;
+
+  const mainVS = `#version 300 es
+  precision highp float;
+  layout(location=0) in vec3 aPos;
+  layout(location=1) in vec3 aNorm;
+  uniform mat4 uMVP;
+  uniform mat4 uModel;
+  uniform mat4 uLightMVP;
+  uniform mat3 uNormalMat;
+  uniform float uMirrorSign;
+  out vec3 vNorm;
+  out vec3 vWorldPos;
+  out vec3 vLocalPos;
+  out vec4 vShadowCoord;
+  void main() {
+    vec4 wp = uModel * vec4(aPos, 1.0);
+    vWorldPos = wp.xyz;
+    vLocalPos = aPos;
+    vNorm = normalize(uNormalMat * aNorm) * uMirrorSign;
+    vShadowCoord = uLightMVP * wp;
+    gl_Position = uMVP * vec4(aPos, 1.0);
+  }`;
+
+  const mainFS = `#version 300 es
+  precision highp float;
+  in vec3 vNorm;
+  in vec3 vWorldPos;
+  in vec3 vLocalPos;
+  in vec4 vShadowCoord;
+
+  uniform vec4 uColor;
+  uniform vec3 uCamPos;
+  uniform int uMatType;
+  uniform float uScrollZ;
+  uniform float uIsLightTheme;
+  uniform vec3 uHorizonCol;
+  uniform sampler2D uShadowMap;
+
+  out vec4 outColor;
+
+  const float PI = 3.14159265359;
+
+  float hash21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+  float noise2(vec2 p) {
+    vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+    return mix(mix(hash21(i), hash21(i+vec2(1,0)), f.x), mix(hash21(i+vec2(0,1)), hash21(i+vec2(1,1)), f.x), f.y);
+  }
+
+  vec3 sampleEnv(vec3 dir, vec3 sunDir) {
+    float h = clamp(dir.y, -1.0, 1.0);
+    vec3 sky = mix(uHorizonCol * 1.15, vec3(0.22, 0.45, 0.88), smoothstep(0.0, 0.75, max(h, 0.0)));
+    vec3 gnd = vec3(0.14, 0.16, 0.15);
+    vec3 col = h >= 0.0 ? sky : mix(uHorizonCol * 0.65, gnd, smoothstep(0.0, -0.35, h));
+    float s = max(dot(dir, sunDir), 0.0);
+    col += vec3(3.2, 2.8, 2.2) * pow(s, 140.0);
+    return col;
+  }
+
+  float calcShadow(vec4 sc, vec3 N, vec3 L) {
+    vec3 proj = sc.xyz / sc.w;
+    proj = proj * 0.5 + 0.5;
+    if (proj.z > 1.0 || proj.x < 0.0 || proj.x > 1.0 || proj.y < 0.0 || proj.y > 1.0) return 1.0;
+    float bias = max(0.0022 * (1.0 - dot(N, L)), 0.0007);
+    float shadow = 0.0;
+    vec2 texelSize = 1.0 / vec2(2048.0);
+    for (int x = -1; x <= 1; x++) {
+      for (int y = -1; y <= 1; y++) {
+        float d = texture(uShadowMap, proj.xy + vec2(x, y) * texelSize).r;
+        shadow += (proj.z - bias > d) ? 0.0 : 1.0;
+      }
+    }
+    return shadow / 9.0;
+  }
+
+  float D_GGX(float NdotH, float r) {
+    float a = r * r; float a2 = a * a;
+    float d = NdotH * NdotH * (a2 - 1.0) + 1.0;
+    return a2 / (PI * d * d + 1e-5);
+  }
+  float G_Schlick(float NdotV, float r) {
+    float k = (r + 1.0); k = (k * k) / 8.0;
+    return NdotV / (NdotV * (1.0 - k) + k);
+  }
+  vec3 F_Schlick(float cosT, vec3 F0) {
+    return F0 + (1.0 - F0) * pow(clamp(1.0 - cosT, 0.0, 1.0), 5.0);
+  }
+
+  void main() {
+    vec3 sunDir = normalize(vec3(0.46, 0.78, -0.42));
+    vec3 V = normalize(uCamPos - vWorldPos);
+
+    if (uMatType == 5) {
+      vec3 dir = normalize(vWorldPos - uCamPos);
+      float h = clamp(dir.y, -0.08, 1.0);
+      vec3 zenith = uIsLightTheme > 0.5 ? vec3(0.18, 0.42, 0.85) : vec3(0.05, 0.12, 0.28);
+      vec3 midSky = uIsLightTheme > 0.5 ? vec3(0.48, 0.72, 0.96) : vec3(0.12, 0.23, 0.42);
+      vec3 col = mix(uHorizonCol, midSky, smoothstep(0.0, 0.24, h));
+      col = mix(col, zenith, smoothstep(0.24, 0.85, h));
+      float sunDot = max(dot(dir, sunDir), 0.0);
+      col += vec3(3.6, 3.1, 2.3) * pow(sunDot, 280.0);
+      col += vec3(0.9, 0.75, 0.55) * pow(sunDot, 10.0) * 0.25;
+      if (h > 0.03) {
+        vec2 cuv = dir.xz / (h + 0.18) * 1.3 + vec2(0.0, uScrollZ * 0.006);
+        float c = noise2(cuv * 1.7) * 0.6 + noise2(cuv * 3.8) * 0.3 + noise2(cuv * 8.0) * 0.1;
+        float cmask = smoothstep(0.54, 0.78, c) * smoothstep(0.03, 0.20, h);
+        vec3 cloudCol = uIsLightTheme > 0.5 ? vec3(1.15, 1.15, 1.18) : vec3(0.40, 0.50, 0.65);
+        col = mix(col, cloudCol, cmask * 0.55);
+      }
+      outColor = vec4(col, 1.0);
+      return;
+    }
+
+    if (uMatType == 6) {
+      outColor = uColor;
+      return;
+    }
+
+    vec3 N = normalize(vNorm);
+    if (!gl_FrontFacing) N = -N;
+
+    vec3 albedo = uColor.rgb;
+    float roughness = 0.55;
+    float metallic = 0.04;
+
+    if (uMatType == 0) {
+      float foam = (noise2(vLocalPos.xz * 320.0) - 0.5) * 0.03;
+      albedo += foam;
+      roughness = 0.58;
+      metallic = 0.03;
+    } else if (uMatType == 1) {
+      vec2 uv = vec2(vLocalPos.x + vLocalPos.z, vLocalPos.y * 1.5) * 210.0;
+      float weave = step(0.0, sin(uv.x * PI) * sin(uv.y * PI));
+      albedo = mix(vec3(0.035, 0.04, 0.05), vec3(0.14, 0.15, 0.18), weave * 0.75);
+      roughness = mix(0.22, 0.42, weave);
+      metallic = 0.25;
+    } else if (uMatType == 2) {
+      roughness = 0.30;
+      metallic = 0.06;
+    } else if (uMatType == 3) {
+      roughness = 0.20;
+      metallic = 0.88;
+    } else if (uMatType == 4) {
+      vec2 wp = vec2(vWorldPos.x, vWorldPos.z - uScrollZ);
+      float n1 = noise2(wp * 16.0), n2 = noise2(wp * 1.6);
+      float onRunway = 1.0 - smoothstep(1.35, 1.52, abs(vWorldPos.x));
+      vec3 grass = mix(vec3(0.10, 0.21, 0.09), vec3(0.17, 0.31, 0.12), n2 * 0.7 + n1 * 0.3);
+      vec3 asph  = mix(vec3(0.08, 0.09, 0.10), vec3(0.14, 0.15, 0.17), n1);
+      float edgeLine = smoothstep(0.045, 0.015, abs(abs(vWorldPos.x) - 1.30));
+      float centerDash = smoothstep(0.045, 0.015, abs(vWorldPos.x)) * step(0.45, fract(wp.y * 0.42));
+      float r = length(vWorldPos.xz);
+      float padRing = smoothstep(0.035, 0.012, abs(r - 0.56)) * step(r, 0.60);
+      float hL = step(abs(vWorldPos.x + 0.13), 0.03) * step(abs(vWorldPos.z), 0.21);
+      float hR = step(abs(vWorldPos.x - 0.13), 0.03) * step(abs(vWorldPos.z), 0.21);
+      float hC = step(abs(vWorldPos.z), 0.03) * step(abs(vWorldPos.x), 0.15);
+      albedo = mix(grass, asph, onRunway);
+      albedo = mix(albedo, vec3(0.88, 0.90, 0.92), clamp(edgeLine + centerDash, 0.0, 1.0) * 0.85);
+      albedo = mix(albedo, vec3(0.98, 0.72, 0.12), clamp(padRing + clamp(hL+hR+hC,0.0,1.0), 0.0, 1.0) * 0.92);
+      roughness = mix(0.92, 0.72, onRunway);
+      metallic = 0.0;
+    }
+
+    vec3 H = normalize(sunDir + V);
+    float NdotL = max(dot(N, sunDir), 0.0);
+    float NdotV = max(dot(N, V), 0.001);
+    float NdotH = max(dot(N, H), 0.0);
+    vec3 F0 = mix(vec3(0.04), albedo, metallic);
+    float NDF = D_GGX(NdotH, roughness);
+    float G = G_Schlick(NdotV, roughness) * G_Schlick(max(NdotL, 0.001), roughness);
+    vec3 F = F_Schlick(max(dot(H, V), 0.0), F0);
+    vec3 spec = (NDF * G * F) / (4.0 * NdotV * max(NdotL, 0.001) + 0.001);
+    vec3 kD = (vec3(1.0) - F) * (1.0 - metallic);
+
+    float shadow = calcShadow(vShadowCoord, N, sunDir);
+    vec3 sunRadiance = vec3(2.8, 2.68, 2.45);
+    vec3 Lo = (kD * albedo / PI + spec) * sunRadiance * NdotL * shadow;
+
+    vec3 R = reflect(-V, N);
+    vec3 envRefl = sampleEnv(R, sunDir);
+    vec3 envIrr = sampleEnv(N, sunDir);
+    vec3 F_env = F_Schlick(NdotV, F0);
+    vec3 ambient = (kD * albedo * envIrr * 0.55) + envRefl * F_env * (1.0 - roughness * 0.75);
+
+    vec3 color = ambient + Lo;
+    float dist = length(uCamPos - vWorldPos);
+    float fog = 1.0 - exp(-pow(dist * 0.026, 2.0));
+    color = mix(color, uHorizonCol, clamp(fog, 0.0, 1.0));
+    outColor = vec4(color, uColor.a);
+  }`;
+
+  const quadVS = `#version 300 es
+  precision highp float;
+  out vec2 vUV;
+  void main() {
+    vec2 p = vec2((gl_VertexID == 1) ? 3.0 : -1.0, (gl_VertexID == 2) ? 3.0 : -1.0);
+    vUV = p * 0.5 + 0.5;
+    gl_Position = vec4(p, 0.0, 1.0);
+  }`;
+  const brightFS = `#version 300 es
+  precision highp float;
+  in vec2 vUV;
+  uniform sampler2D uTex;
+  out vec4 outColor;
+  void main() {
+    vec3 c = texture(uTex, vUV).rgb;
+    float b = max(max(c.r, c.g), c.b);
+    outColor = vec4(c * smoothstep(0.95, 1.65, b), 1.0);
+  }`;
+  const blurFS = `#version 300 es
+  precision highp float;
+  in vec2 vUV;
+  uniform sampler2D uTex;
+  uniform vec2 uDir;
+  out vec4 outColor;
+  void main() {
+    float w[5] = float[](0.227027, 0.1945946, 0.1216216, 0.054054, 0.016216);
+    vec3 res = texture(uTex, vUV).rgb * w[0];
+    for (int i = 1; i < 5; i++) {
+      vec2 off = uDir * float(i) * 2.2;
+      res += texture(uTex, vUV + off).rgb * w[i];
+      res += texture(uTex, vUV - off).rgb * w[i];
+    }
+    outColor = vec4(res, 1.0);
+  }`;
+  const compFS = `#version 300 es
+  precision highp float;
+  in vec2 vUV;
+  uniform sampler2D uScene;
+  uniform sampler2D uBloom;
+  out vec4 outColor;
+  vec3 aces(vec3 x) {
+    return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+  }
+  void main() {
+    vec3 hdr = texture(uScene, vUV).rgb + texture(uBloom, vUV).rgb * 0.55;
+    vec3 mapped = pow(aces(hdr * 0.85), vec3(1.0 / 2.2));
+    outColor = vec4(mapped, 1.0);
+  }`;
+
+  function mkProg(vs, fs) {
+    const p = gl.createProgram();
+    const s1 = gl.createShader(gl.VERTEX_SHADER); gl.shaderSource(s1, vs); gl.compileShader(s1);
+    const s2 = gl.createShader(gl.FRAGMENT_SHADER); gl.shaderSource(s2, fs); gl.compileShader(s2);
+    gl.attachShader(p, s1); gl.attachShader(p, s2); gl.linkProgram(p);
+    return p;
+  }
+
+  const pShadow = mkProg(shadowVS, shadowFS);
+  const pMain   = mkProg(mainVS, mainFS);
+  const pBright = mkProg(quadVS, brightFS);
+  const pBlur   = mkProg(quadVS, blurFS);
+  const pComp   = mkProg(quadVS, compFS);
+
+  const shadowTex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, shadowTex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, 2048, 2048, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const shadowFBO = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFBO);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, shadowTex, 0);
+  gl.drawBuffers([gl.NONE]);
+  gl.readBuffer(gl.NONE);
+
+  let hdrFBO, hdrTex, hdrDepth, bloomFBO = [], bloomTex = [], fbW = 0, fbH = 0;
+  function setupPostFBO(w, h) {
+    fbW = w; fbH = h;
+    const fmt = hasColorBufFloat ? gl.RGBA16F : gl.RGBA8;
+    const typ = hasColorBufFloat ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE;
+    if (!hdrFBO) { hdrFBO = gl.createFramebuffer(); hdrTex = gl.createTexture(); hdrDepth = gl.createRenderbuffer(); }
+    gl.bindTexture(gl.TEXTURE_2D, hdrTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, fmt, w, h, 0, gl.RGBA, typ, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.bindRenderbuffer(gl.RENDERBUFFER, hdrDepth);
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, hdrFBO);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, hdrTex, 0);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, hdrDepth);
+
+    const bw = Math.max(1, w >> 2), bh = Math.max(1, h >> 2);
+    for (let i = 0; i < 2; i++) {
+      if (!bloomFBO[i]) { bloomFBO[i] = gl.createFramebuffer(); bloomTex[i] = gl.createTexture(); }
+      gl.bindTexture(gl.TEXTURE_2D, bloomTex[i]);
+      gl.texImage2D(gl.TEXTURE_2D, 0, fmt, bw, bh, 0, gl.RGBA, typ, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, bloomFBO[i]);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, bloomTex[i], 0);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+
+  const mat4 = {
+    identity: () => new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]),
+    mul(a, b) {
+      const o = new Float32Array(16);
+      for (let c=0;c<4;c++) for (let r=0;r<4;r++)
+        o[c*4+r]=a[0*4+r]*b[c*4+0]+a[1*4+r]*b[c*4+1]+a[2*4+r]*b[c*4+2]+a[3*4+r]*b[c*4+3];
+      return o;
+    },
+    translate(m,x,y,z){const t=mat4.identity();t[12]=x;t[13]=y;t[14]=z;return mat4.mul(m,t);},
+    scale(m,x,y,z){const s=mat4.identity();s[0]=x;s[5]=y;s[10]=z;return mat4.mul(m,s);},
+    rotateX(m,r){const c=Math.cos(r),s=Math.sin(r);return mat4.mul(m,new Float32Array([1,0,0,0,0,c,s,0,0,-s,c,0,0,0,0,1]));},
+    rotateY(m,r){const c=Math.cos(r),s=Math.sin(r);return mat4.mul(m,new Float32Array([c,0,-s,0,0,1,0,0,s,0,c,0,0,0,0,1]));},
+    rotateZ(m,r){const c=Math.cos(r),s=Math.sin(r);return mat4.mul(m,new Float32Array([c,s,0,0,-s,c,0,0,0,0,1,0,0,0,0,1]));},
+    perspective(fovy,aspect,near,far){
+      const f=1/Math.tan(fovy/2), nf=1/(near-far);
+      return new Float32Array([f/aspect,0,0,0,0,f,0,0,0,0,(far+near)*nf,-1,0,0,(2*far*near)*nf,0]);
+    },
+    ortho(l,r,b,t,n,f){
+      return new Float32Array([2/(r-l),0,0,0, 0,2/(t-b),0,0, 0,0,-2/(f-n),0, -(r+l)/(r-l),-(t+b)/(t-b),-(f+n)/(f-n),1]);
+    },
+    lookAt(eye,center,up){
+      let zx=eye[0]-center[0],zy=eye[1]-center[1],zz=eye[2]-center[2];
+      let l=Math.hypot(zx,zy,zz)||1;zx/=l;zy/=l;zz/=l;
+      let xx=up[1]*zz-up[2]*zy,xy=up[2]*zx-up[0]*zz,xz=up[0]*zy-up[1]*zx;
+      l=Math.hypot(xx,xy,xz)||1;xx/=l;xy/=l;xz/=l;
+      let yx=zy*xz-zz*xy,yy=zz*xx-zx*xz,yz=zx*xy-zy*xx;
+      return new Float32Array([xx,yx,zx,0,xy,yy,zy,0,xz,yz,zz,0,-(xx*eye[0]+xy*eye[1]+xz*eye[2]),-(yx*eye[0]+yy*eye[1]+yz*eye[2]),-(zx*eye[0]+zy*eye[1]+zz*eye[2]),1]);
+    },
+    normalMat3(m){
+      const a00=m[0],a01=m[4],a02=m[8],a10=m[1],a11=m[5],a12=m[9],a20=m[2],a21=m[6],a22=m[10];
+      const b01=a22*a11-a12*a21,b11=-a22*a10+a12*a20,b21=a21*a10-a11*a20;
+      let d=a00*b01+a01*b11+a02*b21;if(!d)return new Float32Array([1,0,0,0,1,0,0,0,1]);d=1/d;
+      return new Float32Array([b01*d,b11*d,b21*d,(-a22*a01+a02*a21)*d,(a22*a00-a02*a20)*d,(-a21*a00+a01*a20)*d,(a12*a01-a02*a11)*d,(-a12*a00+a02*a10)*d,(a11*a00-a01*a10)*d]);
+    }
+  };
+
+  function b64ToBuf(b64) {
+    const bin = atob(b64); const u = new Uint8Array(bin.length);
+    for (let i=0; i<bin.length; i++) u[i] = bin.charCodeAt(i);
+    return u.buffer;
+  }
+  function createIndexedMesh(posF32, normF32, idxU16) {
+    const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+    const pb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, pb);
+    gl.bufferData(gl.ARRAY_BUFFER, posF32, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+    const nb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, nb);
+    gl.bufferData(gl.ARRAY_BUFFER, normF32, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+    const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idxU16, gl.STATIC_DRAW);
+    return { vao, count: idxU16.length, indexed: true };
+  }
+  function createMesh(p, n) {
+    const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+    const pb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, pb);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(p), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);
+    const nb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, nb);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(n), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1,3,gl.FLOAT,false,0,0);
+    return { vao, count: p.length/3, indexed: false };
+  }
+
+  const cadMeshes = {};
+  if (window.STALLION_CAD) {
+    for (const [k, d] of Object.entries(window.STALLION_CAD)) {
+      const pos = new Float32Array(b64ToBuf(d.p));
+      const nI8 = new Int8Array(b64ToBuf(d.n));
+      const norm = new Float32Array(nI8.length);
+      for (let i=0; i<nI8.length; i++) norm[i] = nI8[i] / 127.0;
+      const idx = new Uint16Array(b64ToBuf(d.i));
+      cadMeshes[k] = createIndexedMesh(pos, norm, idx);
+    }
+  }
+
+  function pushTri(p,n,a,b,c){
+    const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2];
+    let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,l=Math.hypot(nx,ny,nz)||1;
+    nx/=l;ny/=l;nz/=l;p.push(...a,...b,...c);n.push(nx,ny,nz,nx,ny,nz,nx,ny,nz);
+  }
+  function pushQuad(p,n,a,b,c,d){pushTri(p,n,a,b,c);pushTri(p,n,a,c,d);}
+  function buildCylinder(rT,rB,h,segs=22){
+    const p=[],n=[],hy=h/2;
+    for(let i=0;i<segs;i++){
+      const t0=(i/segs)*Math.PI*2,t1=((i+1)/segs)*Math.PI*2,c0=Math.cos(t0),s0=Math.sin(t0),c1=Math.cos(t1),s1=Math.sin(t1);
+      pushQuad(p,n,[c0*rB,-hy,s0*rB],[c1*rB,-hy,s1*rB],[c1*rT,hy,s1*rT],[c0*rT,hy,s0*rT]);
+      if(rT>1e-4)pushTri(p,n,[0,hy,0],[c0*rT,hy,s0*rT],[c1*rT,hy,s1*rT]);
+      if(rB>1e-4)pushTri(p,n,[0,-hy,0],[c1*rB,-hy,s1*rB],[c0*rB,-hy,s0*rB]);
+    }
+    return createMesh(p,n);
+  }
+  function buildSphere(r,lat=14,lon=22){
+    const p=[],n=[];
+    for(let i=0;i<lat;i++){
+      const t0=(i/lat)*Math.PI,t1=((i+1)/lat)*Math.PI;
+      for(let j=0;j<lon;j++){
+        const p0=(j/lon)*Math.PI*2,p1=((j+1)/lon)*Math.PI*2;
+        const pt=(t,ph)=>[r*Math.sin(t)*Math.cos(ph),r*Math.cos(t),r*Math.sin(t)*Math.sin(ph)];
+        pushQuad(p,n,pt(t0,p0),pt(t1,p0),pt(t1,p1),pt(t0,p1));
+      }
+    }
+    return createMesh(p,n);
+  }
+  function buildBox(w,h,d){
+    const hw=w/2,hh=h/2,hd=d/2,p=[],n=[];
+    pushQuad(p,n,[-hw,-hh,hd],[hw,-hh,hd],[hw,hh,hd],[-hw,hh,hd]);
+    pushQuad(p,n,[hw,-hh,-hd],[-hw,-hh,-hd],[-hw,hh,-hd],[hw,hh,-hd]);
+    pushQuad(p,n,[-hw,hh,hd],[hw,hh,hd],[hw,hh,-hd],[-hw,hh,-hd]);
+    pushQuad(p,n,[-hw,-hh,-hd],[hw,-hh,-hd],[hw,-hh,hd],[-hw,-hh,hd]);
+    pushQuad(p,n,[hw,-hh,hd],[hw,-hh,-hd],[hw,hh,-hd],[hw,hh,hd]);
+    pushQuad(p,n,[-hw,-hh,-hd],[-hw,-hh,hd],[-hw,hh,hd],[-hw,hh,-hd]);
+    return createMesh(p,n);
+  }
+  function buildRing(rIn,rOut,segs=36){
+    const p=[],n=[];
+    for(let i=0;i<segs;i++){
+      const a0=(i/segs)*Math.PI*2,a1=((i+1)/segs)*Math.PI*2,c0=Math.cos(a0),s0=Math.sin(a0),c1=Math.cos(a1),s1=Math.sin(a1);
+      pushQuad(p,n,[c0*rIn,0,s0*rIn],[c0*rOut,0,s0*rOut],[c1*rOut,0,s1*rOut],[c1*rIn,0,s1*rIn]);
+    }
+    return createMesh(p,n);
+  }
+  function buildSculptedProp(radius = 0.089) {
+    const p=[], n=[];
+    for (const dir of [-1, 1]) {
+      const segs = 10, rings = [];
+      for (let i=0; i<=segs; i++) {
+        const f = i / segs, r = 0.008 + f * (radius - 0.008);
+        const chord = 0.008 + Math.sin(Math.pow(f, 0.7) * Math.PI) * 0.011;
+        const pitch = (0.42 - f * 0.25), thick = 0.0022 * (1.15 - f * 0.65);
+        const cx = dir * r, cp = Math.cos(pitch), sp = Math.sin(pitch);
+        const pt = (lx, ly, lz) => [cx, ly*cp - lz*sp, dir*(ly*sp + lz*cp)];
+        rings.push([pt(0, thick, -chord*0.4), pt(0, thick*0.5, chord*0.6), pt(0, -thick*0.4, chord*0.6), pt(0, -thick*0.8, -chord*0.4)]);
+      }
+      for (let i=0; i<segs; i++) for (let k=0; k<4; k++) {
+        const kn=(k+1)%4;
+        pushQuad(p,n,rings[i][k],rings[i+1][k],rings[i+1][kn],rings[i][kn]);
+      }
+      pushQuad(p,n,rings[segs][0],rings[segs][1],rings[segs][2],rings[segs][3]);
+    }
+    return createMesh(p, n);
+  }
+
+  const meshes = {
+    skyDome: buildSphere(36, 16, 28),
+    terrain: buildBox(64, 0.01, 64),
+    cone: buildCylinder(0.008, 0.035, 0.10, 14),
+    tailBoom: buildCylinder(0.0082, 0.0082, 0.44, 18),
+    motorBell: buildCylinder(0.0165, 0.0165, 0.015, 22),
+    motorShaft: buildCylinder(0.003, 0.003, 0.012, 12),
+    propNut: buildCylinder(0.003, 0.005, 0.006, 12),
+    propBlades: buildSculptedProp(0.089),
+    propDisc: buildCylinder(0.089, 0.089, 0.0015, 28),
+    navLed: buildSphere(0.007, 8, 12),
+    cgSphere: buildSphere(0.012, 10, 14),
+    arrowShaft: buildCylinder(0.0045, 0.0045, 1.0, 10),
+    arrowHead: buildCylinder(0.0, 0.013, 0.032, 12),
+    ring: buildRing(0.84, 1.0, 36),
+    vortexSeg: buildBox(0.004, 0.004, 0.45),
+    postLine: buildBox(1, 1, 1)
+  };
+
+  const drawQueue = [];
+  function queueDraw(mesh, modelMat, colorRGBA, matType, mirrorX = false) {
+    if (!mesh) return;
+    drawQueue.push({ mesh, modelMat, colorRGBA, matType, mirrorX });
+  }
+
+  function flushShadowPass(lightVP) {
+    gl.useProgram(pShadow);
+    const uLMVP = gl.getUniformLocation(pShadow, 'uLightMVP');
+    gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFBO);
+    gl.viewport(0, 0, 2048, 2048);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.disable(gl.CULL_FACE);
+    for (const item of drawQueue) {
+      if (item.matType === 5 || item.matType === 6 || item.matType === 4) continue;
+      gl.bindVertexArray(item.mesh.vao);
+      gl.uniformMatrix4fv(uLMVP, false, mat4.mul(lightVP, item.modelMat));
+      if (item.mesh.indexed) gl.drawElements(gl.TRIANGLES, item.mesh.count, gl.UNSIGNED_SHORT, 0);
+      else gl.drawArrays(gl.TRIANGLES, 0, item.mesh.count);
+    }
+  }
+
+  function flushMainPass(vp, lightVP, camPos, isLight, horizon) {
+    gl.useProgram(pMain);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, hdrFBO);
+    gl.viewport(0, 0, fbW, fbH);
+    gl.clearColor(horizon[0], horizon[1], horizon[2], 1.0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, shadowTex);
+    gl.uniform1i(gl.getUniformLocation(pMain, 'uShadowMap'), 0);
+    gl.uniform3fv(gl.getUniformLocation(pMain, 'uCamPos'), camPos);
+    gl.uniform1f(gl.getUniformLocation(pMain, 'uScrollZ'), state.groundScrollZ);
+    gl.uniform1f(gl.getUniformLocation(pMain, 'uIsLightTheme'), isLight ? 1.0 : 0.0);
+    gl.uniform3fv(gl.getUniformLocation(pMain, 'uHorizonCol'), horizon);
+
+    const uMVP = gl.getUniformLocation(pMain, 'uMVP');
+    const uModel = gl.getUniformLocation(pMain, 'uModel');
+    const uLMVP = gl.getUniformLocation(pMain, 'uLightMVP');
+    const uNMat = gl.getUniformLocation(pMain, 'uNormalMat');
+    const uCol = gl.getUniformLocation(pMain, 'uColor');
+    const uMat = gl.getUniformLocation(pMain, 'uMatType');
+    const uMir = gl.getUniformLocation(pMain, 'uMirrorSign');
+
+    gl.disable(gl.CULL_FACE);
+    for (const item of drawQueue) {
+      gl.depthMask(item.matType !== 5);
+      gl.bindVertexArray(item.mesh.vao);
+      gl.uniformMatrix4fv(uMVP, false, mat4.mul(vp, item.modelMat));
+      gl.uniformMatrix4fv(uModel, false, item.modelMat);
+      gl.uniformMatrix4fv(uLMVP, false, mat4.mul(lightVP, item.modelMat));
+      gl.uniformMatrix3fv(uNMat, false, mat4.normalMat3(item.modelMat));
+      gl.uniform4fv(uCol, item.colorRGBA);
+      gl.uniform1i(uMat, item.matType);
+      gl.uniform1f(uMir, item.mirrorX ? -1.0 : 1.0);
+      if (item.mesh.indexed) gl.drawElements(gl.TRIANGLES, item.mesh.count, gl.UNSIGNED_SHORT, 0);
+      else gl.drawArrays(gl.TRIANGLES, 0, item.mesh.count);
+    }
+    gl.depthMask(true);
+  }
+
+  const emptyVao = gl.createVertexArray();
+  function flushPostBloom() {
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.BLEND);
+    gl.bindVertexArray(emptyVao);
+    const bw = Math.max(1, fbW >> 2), bh = Math.max(1, fbH >> 2);
+
+    gl.useProgram(pBright);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, bloomFBO[0]);
+    gl.viewport(0, 0, bw, bh);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, hdrTex);
+    gl.uniform1i(gl.getUniformLocation(pBright, 'uTex'), 0);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    gl.useProgram(pBlur);
+    const uDir = gl.getUniformLocation(pBlur, 'uDir');
+    const uBTex = gl.getUniformLocation(pBlur, 'uTex');
+    for (let pass = 0; pass < 2; pass++) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, bloomFBO[1]);
+      gl.bindTexture(gl.TEXTURE_2D, bloomTex[0]);
+      gl.uniform1i(uBTex, 0); gl.uniform2f(uDir, 1.0/bw, 0.0);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, bloomFBO[0]);
+      gl.bindTexture(gl.TEXTURE_2D, bloomTex[1]);
+      gl.uniform2f(uDir, 0.0, 1.0/bh);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+
+    gl.useProgram(pComp);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, fbW, fbH);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, hdrTex);
+    gl.uniform1i(gl.getUniformLocation(pComp, 'uScene'), 0);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, bloomTex[0]);
+    gl.uniform1i(gl.getUniformLocation(pComp, 'uBloom'), 1);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  function queueVectorArrow(origin, dirVec, length, colorRGBA) {
+    if (length < 0.04) return;
+    const dx=dirVec[0], dy=dirVec[1], dz=dirVec[2];
+    const pitch = Math.acos(Math.max(-1, Math.min(1, dy)));
+    const yaw = Math.atan2(dx, dz);
+    let m = mat4.rotateX(mat4.rotateY(mat4.translate(mat4.identity(), origin[0], origin[1], origin[2]), yaw), pitch);
+    const shaftLen = Math.max(0.01, length - 0.032);
+    queueDraw(meshes.arrowShaft, mat4.scale(mat4.translate(m,0,shaftLen/2,0),1,shaftLen,1), colorRGBA, 6);
+    queueDraw(meshes.arrowHead, mat4.translate(m,0,shaftLen+0.016,0), colorRGBA, 6);
+  }
+
+  let lastT = performance.now();
+  function stepPhysics(dt) {
+    state.timeSec += dt;
+    if (state.autoTransition === 'toCruise') {
+      if (state.tiltDeg < 45) state.targetTiltDeg = Math.min(45, state.tiltDeg + 20 * dt);
+      else if (state.airspeedMs < MIN_TRANSITION_MS) state.targetTiltDeg = 45;
+      else {
+        state.targetTiltDeg = Math.min(90, state.tiltDeg + 15 * dt);
+        if (state.tiltDeg >= 89.8) { state.targetTiltDeg = 90; state.autoTransition = null; }
+      }
+      if (state.altitude < 2.0) state.targetAlt = 6.0;
+    } else if (state.autoTransition === 'toHover') {
+      state.targetTiltDeg = Math.max(0, state.tiltDeg - 18 * dt);
+      if (state.tiltDeg <= 0.2) { state.targetTiltDeg = 0; state.autoTransition = null; }
+    }
+
+    state.altitude += (state.targetAlt - state.altitude) * Math.min(1, dt * 6.5);
+    state.tiltDeg += (state.targetTiltDeg - state.tiltDeg) * Math.min(1, dt * 7.5);
+    const tiltRad = state.tiltDeg * Math.PI / 180;
+    const targetAirspeed = (state.altitude > 0.15) ? CRUISE_SPEED_MS * Math.pow(Math.sin(tiltRad), 0.72) : 0.0;
+    state.airspeedMs += (targetAirspeed - state.airspeedMs) * Math.min(1, dt * 1.4);
+
+    const hoverAuth = Math.cos(tiltRad);
+    if (state.altitude > 0.15) state.aircraftYawRad += (state.yawVectorDeg * Math.PI / 180) * 1.15 * hoverAuth * dt;
+    const targetPitch = (state.tiltDeg > 5 && state.tiltDeg < 88) ? 3.5 : (state.tiltDeg >= 88 ? 1.5 : 0);
+    state.aircraftPitchDeg += (targetPitch - state.aircraftPitchDeg) * Math.min(1, dt * 3.0);
+    state.groundScrollZ += state.airspeedMs * dt;
+
+    const wingLiftFrac = Math.min(1.0, Math.pow(state.airspeedMs / 14.5, 2));
+    const rotorLiftNeededFrac = Math.max(0, 1.0 - wingLiftFrac);
+
+    let m1Pct = 0, m2Pct = 0, m4Pct = 0;
+    if (state.altitude > 0.08) {
+      const hoverBase = 0.66 * rotorLiftNeededFrac;
+      const fwd = Math.sin(tiltRad) * 0.42;
+      const yawDiff = (state.yawVectorDeg / 15) * 0.05 * hoverAuth;
+      m1Pct = Math.min(1, Math.max(0.18, hoverBase + fwd - yawDiff));
+      m2Pct = Math.min(1, Math.max(0.18, hoverBase + fwd + yawDiff));
+      m4Pct = Math.max(0, Math.min(1, (85 - state.tiltDeg) / 15)) * Math.max(0.15, 0.64 * rotorLiftNeededFrac);
+    }
+    state.propAngleM1 += (m1Pct * 64) * dt;
+    state.propAngleM2 -= (m2Pct * 64) * dt;
+    state.propAngleM4 -= (m4Pct * 58) * dt;
+    return { wingLiftFrac, rotorLiftNeededFrac, m1Pct, m2Pct, m4Pct };
+  }
+
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const r = canvas.getBoundingClientRect();
+    const w = Math.max(1, Math.floor(r.width * dpr)), h = Math.max(1, Math.floor(r.height * dpr));
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w; canvas.height = h;
+      setupPostFBO(w, h);
+    }
+  }
+
+  function render(now) {
+    const dt = Math.min(0.05, (now - lastT) / 1000);
+    lastT = now;
+    resize();
+
+    const sim = stepPhysics(dt);
+    const isLight = document.documentElement.classList.contains('light');
+    const horizon = isLight ? [0.68, 0.80, 0.94] : [0.14, 0.22, 0.34];
+
+    drawQueue.length = 0;
+    const visualAltY = 0.065 + state.altitude * 0.12;
+    const focusY = visualAltY * 0.60;
+
+    const eyeX = Math.sin(state.camYaw) * Math.cos(state.camPitch) * state.camDist;
+    const eyeY = Math.max(0.08, focusY + Math.sin(state.camPitch) * state.camDist);
+    const eyeZ = Math.cos(state.camYaw) * Math.cos(state.camPitch) * state.camDist;
+    const camPos = [eyeX, eyeY, eyeZ];
+
+    const proj = mat4.perspective(40 * Math.PI / 180, fbW / Math.max(1, fbH), 0.05, 90);
+    const view = mat4.lookAt(camPos, [0, focusY, 0.06], [0, 1, 0]);
+    const vp = mat4.mul(proj, view);
+
+    const lightEye = [0.46*8, visualAltY + 0.78*8, -0.42*8];
+    const lightView = mat4.lookAt(lightEye, [0, visualAltY * 0.4, 0.1], [0, 1, 0]);
+    const lightProj = mat4.ortho(-2.2, 2.2, -2.2, 2.2, 1.0, 22.0);
+    const lightVP = mat4.mul(lightProj, lightView);
+
+    if (state.showGrid) {
+      queueDraw(meshes.skyDome, mat4.translate(mat4.identity(), eyeX, 0, eyeZ), [1,1,1,1], 5);
+      queueDraw(meshes.terrain, mat4.translate(mat4.identity(), 0, -0.005, 0), [1,1,1,1], 4);
+      for (let i = -3; i <= 3; i++) {
+        const cz = ((i * 3.0 + (state.groundScrollZ % 3.0) + 12.0) % 21.0) - 10.5;
+        queueDraw(meshes.cone, mat4.translate(mat4.identity(), -1.55, 0.05, cz), [0.95, 0.34, 0.06, 1.0], 2);
+        queueDraw(meshes.cone, mat4.translate(mat4.identity(),  1.55, 0.05, cz), [0.95, 0.34, 0.06, 1.0], 2);
+      }
+      const postH = Math.max(0.1, visualAltY);
+      queueDraw(meshes.postLine, mat4.scale(mat4.translate(mat4.identity(), -0.92, postH/2, 0), 0.007, postH, 0.007), [0.35, 0.90, 1.6, 0.9], 6);
+      queueDraw(meshes.postLine, mat4.scale(mat4.translate(mat4.identity(), -0.84, visualAltY, 0), 0.16, 0.009, 0.009), [0.35, 0.90, 1.6, 1.0], 6);
+    }
+
+    let craft = mat4.translate(mat4.identity(), 0, visualAltY, 0);
+    craft = mat4.rotateY(craft, state.aircraftYawRad);
+    craft = mat4.rotateX(craft, state.aircraftPitchDeg * Math.PI / 180);
+    craft = mat4.rotateZ(craft, -state.aileronDeg * 0.14 * Math.PI / 180);
+
+    const lwPlaGrey = [0.64, 0.68, 0.74, 1.0];
+    const lwPlaHatch = [0.92, 0.93, 0.96, 1.0];
+    const petgSat = [0.16, 0.18, 0.22, 1.0];
+    const metalAnod = [0.24, 0.27, 0.32, 1.0];
+
+    for (const k of ['nose','fus1','fus2','fus3','fus4','fus5']) queueDraw(cadMeshes[k], craft, lwPlaGrey, 0);
+    for (const k of ['hatchF1','hatchF2','hatchR1','hatchR2']) queueDraw(cadMeshes[k], craft, lwPlaHatch, 0);
+
+    const craftL = mat4.scale(craft, -1, 1, 1);
+    for (const k of ['wing1R','wing2R','wing3R','wingtipR']) {
+      queueDraw(cadMeshes[k], craft, lwPlaGrey, 0, false);
+      queueDraw(cadMeshes[k], craftL, lwPlaGrey, 0, true);
+    }
+
+    const ailRad = state.aileronDeg * Math.PI / 180;
+    const pivotAil = (m, ang) => mat4.translate(mat4.rotateX(mat4.translate(m, 0, 0.012, 0.10), ang), 0, -0.012, -0.10);
+    for (const k of ['ail1R','ail2R']) {
+      queueDraw(cadMeshes[k], pivotAil(craft, ailRad), lwPlaHatch, 0, false);
+      queueDraw(cadMeshes[k], pivotAil(craftL, -ailRad), lwPlaHatch, 0, true);
+    }
+
+    queueDraw(meshes.tailBoom, mat4.rotateX(mat4.translate(craft, 0, -0.0256, 0.36), Math.PI/2), [0.1,0.1,0.1,1], 1);
+    for (const k of ['tail1','tail2','tail3']) queueDraw(cadMeshes[k], craft, lwPlaGrey, 0);
+    for (const k of ['vtail1R','vtail2R','vtailTipR']) {
+      queueDraw(cadMeshes[k], craft, lwPlaGrey, 0, false);
+      queueDraw(cadMeshes[k], craftL, lwPlaGrey, 0, true);
+    }
+    const rudRad = state.vtailPitchDeg * Math.PI / 180;
+    const pivotRud = (m, ang) => mat4.translate(mat4.rotateX(mat4.translate(m, 0, 0.02, 0.59), ang), 0, -0.02, -0.59);
+    for (const k of ['rud1R','rud2R']) {
+      queueDraw(cadMeshes[k], pivotRud(craft, rudRad), lwPlaHatch, 0, false);
+      queueDraw(cadMeshes[k], pivotRud(craftL, rudRad), lwPlaHatch, 0, true);
+    }
+
+    queueDraw(cadMeshes.mountTail, craft, petgSat, 2);
+    const tm4 = mat4.translate(craft, 0, -0.002, 0.384);
+    queueDraw(meshes.motorBell, tm4, metalAnod, 3);
+    queueDraw(meshes.motorShaft, mat4.translate(tm4, 0, 0.010, 0), [0.85,0.88,0.92,1], 3);
+    const pm4 = mat4.rotateY(mat4.translate(tm4, 0, 0.014, 0), state.propAngleM4);
+    queueDraw(meshes.propBlades, pm4, [0.12,0.13,0.16,1], 2);
+    queueDraw(meshes.propNut, mat4.translate(pm4, 0, 0.003, 0), metalAnod, 3);
+
+    queueDraw(cadMeshes.boomR, craft, petgSat, 2, false);
+    queueDraw(cadMeshes.boomR, craftL, petgSat, 2, true);
+
+    const yawDiff = state.yawVectorDeg * Math.cos(state.tiltDeg * Math.PI / 180);
+    const tiltR = Math.max(-15, Math.min(95, state.tiltDeg + yawDiff));
+    const tiltL = Math.max(-15, Math.min(95, state.tiltDeg - yawDiff));
+
+    function drawFrontTilt(sideSign, tDeg, pAngle, mPct, isCW) {
+      const bx = sideSign * 0.310, by = 0.014, bz = -0.152;
+      let pv = mat4.rotateX(mat4.translate(craft, bx, by, bz), -tDeg * Math.PI / 180);
+      queueDraw(cadMeshes.mountFront, mat4.rotateX(pv, Math.PI / 2), petgSat, 2);
+      queueDraw(meshes.motorBell, mat4.translate(pv, 0, 0.029, 0), metalAnod, 3);
+      queueDraw(meshes.motorShaft, mat4.translate(pv, 0, 0.039, 0), [0.85,0.88,0.92,1], 3);
+      const pm = mat4.rotateY(mat4.translate(pv, 0, 0.043, 0), pAngle);
+      queueDraw(meshes.propBlades, pm, [0.12,0.13,0.16,1], 2);
+      queueDraw(meshes.propNut, mat4.translate(pm, 0, 0.003, 0), metalAnod, 3);
+
+      if (state.showVectors && mPct > 0.05) {
+        const rad = tDeg * Math.PI / 180, py = state.aircraftYawRad;
+        const lz = -Math.sin(rad), ly = Math.cos(rad);
+        const wo = [craft[12] + craft[0]*bx + craft[8]*bz, craft[13] + by + 0.04, craft[14] + craft[2]*bx + craft[10]*bz];
+        queueVectorArrow(wo, [lz*Math.sin(py), ly, lz*Math.cos(py)], 0.12 + mPct*0.26, [0.2, 2.2, 0.9, 1.0]);
+      }
+      return { pm, mPct, isCW };
+    }
+
+    const rFront = drawFrontTilt(+1, tiltR, state.propAngleM1, sim.m1Pct, true);
+    const lFront = drawFrontTilt(-1, tiltL, state.propAngleM2, sim.m2Pct, false);
+
+    queueDraw(meshes.navLed, mat4.translate(craft,  0.665, 0.036, 0.10), [0.2, 2.8, 0.8, 1.0], 6);
+    queueDraw(meshes.navLed, mat4.translate(craft, -0.665, 0.036, 0.10), [3.0, 0.25, 0.25, 1.0], 6);
+    const strobe = Math.sin(state.timeSec * 8.0) > 0.78 ? 3.2 : 0.3;
+    queueDraw(meshes.navLed, mat4.translate(craft, 0, -0.008, 0.65), [strobe, strobe*0.95, strobe*0.85, 1.0], 6);
+
+    if (state.showVectors && sim.m4Pct > 0.05) {
+      queueVectorArrow([craft[12]+craft[8]*0.384, craft[13]+0.03, craft[14]+craft[10]*0.384], [0,1,0], 0.10+sim.m4Pct*0.24, [0.2, 2.2, 0.9, 1.0]);
+    }
+    if (state.showVectors && sim.wingLiftFrac > 0.04) {
+      queueVectorArrow([0, visualAltY + 0.06, 0.02], [0,1,0], 0.08+sim.wingLiftFrac*0.36, [0.3, 1.3, 2.8, 1.0]);
+    }
+    if (state.showCG) {
+      queueDraw(meshes.cgSphere, mat4.translate(craft, 0, 0.056, 0.0), [2.5, 1.4, 0.15, 1.0], 6);
+    }
+
+    flushShadowPass(lightVP);
+    flushMainPass(vp, lightVP, camPos, isLight, horizon);
+
+    gl.useProgram(pMain);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+    const drawTrans = (mesh, m, col) => {
+      gl.bindVertexArray(mesh.vao);
+      gl.uniformMatrix4fv(gl.getUniformLocation(pMain,'uMVP'), false, mat4.mul(vp, m));
+      gl.uniformMatrix4fv(gl.getUniformLocation(pMain,'uModel'), false, m);
+      gl.uniform4fv(gl.getUniformLocation(pMain,'uColor'), col);
+      gl.uniform1i(gl.getUniformLocation(pMain,'uMatType'), 6);
+      gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
+    };
+    if (rFront.mPct > 0.05) drawTrans(meshes.propDisc, rFront.pm, [0.3, 1.1, 0.7, 0.22*rFront.mPct]);
+    if (lFront.mPct > 0.05) drawTrans(meshes.propDisc, lFront.pm, [0.3, 0.9, 1.2, 0.22*lFront.mPct]);
+    if (sim.m4Pct > 0.05) drawTrans(meshes.propDisc, pm4, [0.3, 0.9, 1.2, 0.20*sim.m4Pct]);
+
+    if (state.showVFX && state.altitude < 2.5 && state.altitude > 0.05 && sim.m1Pct > 0.1) {
+      const ge = (1.0 - state.altitude / 2.5) * sim.rotorLiftNeededFrac;
+      for (let k=0; k<2; k++) {
+        const ph = (state.timeSec * 1.4 + k * 0.5) % 1.0;
+        const r = 0.28 + ph * 0.90;
+        drawTrans(meshes.ring, mat4.scale(mat4.translate(mat4.identity(), 0, 0.012, 0), r, 1, r), [0.85, 1.15, 1.4, (1-ph)*0.40*ge]);
+      }
+    }
+    if (state.showVFX && state.airspeedMs > 5.0) {
+      const tr = Math.min(1.0, (state.airspeedMs - 5.0) / 13.0);
+      for (const sgn of [-1, 1]) {
+        drawTrans(meshes.vortexSeg, mat4.scale(mat4.translate(craft, sgn*0.67, 0.036, 0.34), 1, 1, 0.5+tr*1.4), [0.8, 1.2, 1.6, 0.45*tr]);
+      }
+    }
+    gl.depthMask(true);
+
+    flushPostBloom();
+
+    updateHUD(sim, tiltL, tiltR);
+    requestAnimationFrame(render);
+  }
+
+  const el = id => document.getElementById(id);
+  function updateHUD(sim, tiltL, tiltR) {
+    el('hudAlt').textContent = `${state.altitude.toFixed(1)} m`;
+    el('hudSpeed').textContent = `${state.airspeedMs.toFixed(1)} m/s (${(state.airspeedMs*3.6).toFixed(0)} km/h)`;
+    el('hudTilt').textContent = `${state.tiltDeg.toFixed(1)}°`;
+    el('hudLiftSplit').textContent = `${Math.round(sim.wingLiftFrac*100)}% / ${Math.round(sim.rotorLiftNeededFrac*100)}%`;
+    const powerW = state.altitude < 0.08 ? 12 : (380 * sim.rotorLiftNeededFrac + 75 * Math.sin(state.tiltDeg * Math.PI / 180));
+    el('hudPower').textContent = `${(powerW/14.8).toFixed(1)} A (${Math.round(powerW)} W)`;
+    el('rpmM1').textContent = `${Math.round(sim.m1Pct*100)}%`;
+    el('rpmM2').textContent = `${Math.round(sim.m2Pct*100)}%`;
+    el('rpmM4').textContent = sim.m4Pct > 0.01 ? `${Math.round(sim.m4Pct*100)}%` : 'OFF (Cruise)';
+    el('tiltLR').textContent = `${Math.round(tiltL)}° / ${Math.round(tiltR)}°`;
+    el('modeBadge').textContent = state.altitude < 0.08 ? 'LANDED' : state.tiltDeg >= 85 ? 'CRUISE (FIXED-WING)' : state.tiltDeg > 5 ? 'TRANSITION' : 'Q-HOVER';
+    const pct = Math.round((state.tiltDeg / 90) * 100);
+    el('transBar').style.width = `${pct}%`; el('transPct').textContent = `${pct}%`;
+    el('transStatus').textContent = state.autoTransition === 'toCruise'
+      ? (state.airspeedMs < MIN_TRANSITION_MS ? `Stage 1: Holding 45° until ${MIN_TRANSITION_MS} m/s...` : 'Stage 2: Blending to 90° (15°/s)...')
+      : state.autoTransition === 'toHover' ? 'Back-transitioning to Q-Hover...'
+      : state.tiltDeg >= 85 ? 'Forward Flight: Wings carrying lift, M4 off'
+      : state.tiltDeg > 5 ? `Blended Lift (${Math.round(sim.wingLiftFrac*100)}% Wing)` : 'Q-Hover: All 3 motors providing lift';
+    el('valAlt').textContent = `${state.targetAlt.toFixed(1)} m`; el('sliderAlt').value = state.targetAlt.toFixed(1);
+    el('valTilt').textContent = `${state.tiltDeg.toFixed(0)}° ${state.tiltDeg < 5 ? '(Vertical)' : state.tiltDeg > 85 ? '(Forward)' : '(Tilting)'}`;
+    if (!state.autoTransition) el('sliderTilt').value = state.targetTiltDeg;
+    el('btnAutoTrans').textContent = state.tiltDeg >= 45 ? '◀ Back-Transition to Hover' : '▶ Transition to Cruise';
+  }
+
+  el('sliderAlt').addEventListener('input', e => state.targetAlt = parseFloat(e.target.value));
+  el('btnAltUp').addEventListener('click', () => state.targetAlt = Math.min(20, +(state.targetAlt + 1.5).toFixed(1)));
+  el('btnAltDown').addEventListener('click', () => state.targetAlt = Math.max(0, +(state.targetAlt - 1.5).toFixed(1)));
+  el('btnAltLand').addEventListener('click', () => { state.autoTransition = null; state.targetTiltDeg = 0; state.targetAlt = 0; });
+  el('btnAltHover').addEventListener('click', () => state.targetAlt = 6.0);
+  el('sliderTilt').addEventListener('input', e => { state.autoTransition = null; state.targetTiltDeg = parseFloat(e.target.value); });
+  el('btnPreset45').addEventListener('click', () => { state.autoTransition = null; state.targetTiltDeg = 45; if (state.targetAlt < 2) state.targetAlt = 6.0; });
+  el('btnAutoTrans').addEventListener('click', () => state.autoTransition = (state.tiltDeg >= 45) ? 'toHover' : 'toCruise');
+  el('sliderYaw').addEventListener('input', e => { state.yawVectorDeg = parseFloat(e.target.value); el('valYaw').textContent = `${state.yawVectorDeg}°`; });
+  el('sliderRoll').addEventListener('input', e => { state.aileronDeg = parseFloat(e.target.value); el('valRoll').textContent = `${state.aileronDeg}°`; });
+  el('sliderPitch').addEventListener('input', e => { state.vtailPitchDeg = parseFloat(e.target.value); el('valPitch').textContent = `${state.vtailPitchDeg}°`; });
+  el('btnResetControls').addEventListener('click', () => {
+    state.yawVectorDeg = 0; state.aileronDeg = 0; state.vtailPitchDeg = 0;
+    el('sliderYaw').value = 0; el('valYaw').textContent = '0°';
+    el('sliderRoll').value = 0; el('valRoll').textContent = '0°';
+    el('sliderPitch').value = 0; el('valPitch').textContent = '0°';
+  });
+  el('chkVectors').addEventListener('change', e => state.showVectors = e.target.checked);
+  el('chkVFX').addEventListener('change', e => state.showVFX = e.target.checked);
+  el('chkGrid').addEventListener('change', e => state.showGrid = e.target.checked);
+  el('chkCG').addEventListener('change', e => state.showCG = e.target.checked);
+  el('btnModeLift').addEventListener('click', () => {
+    state.dragMode = state.dragMode === 'orbit' ? 'lift' : 'orbit';
+    el('btnModeLift').textContent = state.dragMode === 'orbit' ? 'Mode: Orbit Camera (Hold Shift = Move Up/Down)' : 'Mode: Drag Vertically to Move Up/Down';
+  });
+  document.querySelectorAll('.cam-btn').forEach(b => b.addEventListener('click', () => {
+    const p = b.dataset.cam;
+    if (p==='hero'){state.camYaw=-2.45;state.camPitch=0.24;state.camDist=1.75;}
+    if (p==='side'){state.camYaw=-Math.PI/2;state.camPitch=0.06;state.camDist=1.75;}
+    if (p==='top'){state.camYaw=0;state.camPitch=1.48;state.camDist=2.10;}
+    if (p==='front'){state.camYaw=Math.PI-0.28;state.camPitch=0.14;state.camDist=1.45;}
+  }));
+
+  let dragging = false, lx = 0, ly = 0;
+  canvas.addEventListener('pointerdown', e => { dragging = true; lx = e.clientX; ly = e.clientY; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    const dx = e.clientX - lx, dy = e.clientY - ly; lx = e.clientX; ly = e.clientY;
+    if (e.shiftKey || state.dragMode === 'lift') state.targetAlt = Math.max(0, Math.min(20, state.targetAlt - dy * 0.04));
+    else { state.camYaw -= dx * 0.008; state.camPitch = Math.max(-0.18, Math.min(1.52, state.camPitch + dy * 0.008)); }
+  });
+  canvas.addEventListener('pointerup', () => dragging = false);
+  canvas.addEventListener('wheel', e => { e.preventDefault(); state.camDist = Math.max(0.75, Math.min(5.5, state.camDist + e.deltaY * 0.002)); }, { passive: false });
+  window.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT') return;
+    if (e.key==='ArrowUp'||e.key==='w'||e.key==='W'){e.preventDefault();state.targetAlt=Math.min(20,+(state.targetAlt+0.5).toFixed(1));}
+    else if (e.key==='ArrowDown'||e.key==='s'||e.key==='S'){e.preventDefault();state.targetAlt=Math.max(0,+(state.targetAlt-0.5).toFixed(1));}
+    else if (e.key===' '){e.preventDefault();state.autoTransition=(state.tiltDeg>=45)?'toHover':'toCruise';}
+  });
+  requestAnimationFrame(render);
+})();
+</script>
+</body>
+</html>

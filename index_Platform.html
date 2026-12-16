@@ -1,0 +1,3949 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NSDS Stabilizing Platform Simulation | 2-Axis Central-Pivot Kinematics</title>
+  <style>
+:root {
+  --bg-primary: #0a0e17;
+  --bg-secondary: #111827;
+  --bg-card: rgba(17, 24, 39, 0.85);
+  --bg-card-hover: rgba(31, 41, 55, 0.95);
+  --accent-cyan: #06b6d4;
+  --accent-blue: #3b82f6;
+  --accent-emerald: #10b981;
+  --accent-amber: #f59e0b;
+  --accent-rose: #f43f5e;
+  --text-main: #f3f4f6;
+  --text-muted: #9ca3af;
+  --border-color: rgba(75, 85, 99, 0.4);
+  --border-focus: rgba(6, 182, 212, 0.6);
+  --shadow-glow: 0 0 20px rgba(6, 182, 212, 0.25);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background-color: var(--bg-primary);
+  color: var(--text-main);
+  overflow: hidden;
+  height: 100vh;
+  width: 100vw;
+  user-select: none;
+}
+
+#viewport-container {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 1;
+}
+
+#canvas3d {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Glassmorphism Panels */
+.glass-panel {
+  background: var(--bg-card);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.5);
+}
+
+/* Header Bar */
+header.app-header {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  right: 16px;
+  height: 54px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+  z-index: 10;
+  pointer-events: auto;
+}
+
+.brand-section {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.brand-badge {
+  background: linear-gradient(135deg, #0284c7, #06b6d4);
+  color: #fff;
+  font-weight: 800;
+  font-size: 11px;
+  letter-spacing: 1.5px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  text-transform: uppercase;
+}
+
+.app-title {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.app-subtitle {
+  font-size: 12px;
+  color: var(--text-muted);
+  font-weight: 400;
+  border-left: 1px solid var(--border-color);
+  padding-left: 8px;
+  display: inline-block;
+}
+
+.header-status-group {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.status-indicator {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 20px;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid var(--border-color);
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent-emerald);
+  box-shadow: 0 0 10px var(--accent-emerald);
+  animation: pulse-glow 2s infinite ease-in-out;
+}
+
+.status-dot.inactive {
+  background: var(--accent-rose);
+  box-shadow: 0 0 10px var(--accent-rose);
+}
+
+.status-dot.warning {
+  background: var(--accent-amber);
+  box-shadow: 0 0 10px var(--accent-amber);
+}
+
+@keyframes pulse-glow {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.5; transform: scale(0.85); }
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-icon {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-color);
+  color: var(--text-main);
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-icon:hover {
+  background: rgba(255, 255, 255, 0.15);
+  border-color: var(--accent-cyan);
+  color: #fff;
+}
+
+/* Main Layout: Left Sidebar, Floating HUD, Bottom Telemetry */
+.sidebar {
+  position: absolute;
+  top: 86px;
+  left: 16px;
+  bottom: 16px;
+  width: 360px;
+  display: flex;
+  flex-direction: column;
+  z-index: 10;
+  overflow: hidden;
+  transition: transform 0.3s ease;
+}
+
+.sidebar.collapsed {
+  transform: translateX(-380px);
+}
+
+.sidebar-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border-color);
+  background: rgba(0, 0, 0, 0.2);
+}
+
+.tab-btn {
+  flex: 1;
+  padding: 12px 8px;
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.tab-btn.active {
+  color: var(--accent-cyan);
+  border-bottom-color: var(--accent-cyan);
+  background: rgba(6, 182, 212, 0.08);
+}
+
+.sidebar-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.sidebar-content::-webkit-scrollbar {
+  width: 6px;
+}
+.sidebar-content::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 3px;
+}
+
+/* Control Groups */
+.control-group {
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 8px;
+  padding: 14px;
+}
+
+.control-group-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent-cyan);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.control-item {
+  margin-bottom: 12px;
+}
+.control-item:last-child {
+  margin-bottom: 0;
+}
+
+.control-label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+  font-size: 12px;
+}
+
+.control-name {
+  color: var(--text-main);
+  font-weight: 500;
+}
+
+.control-val {
+  font-family: 'JetBrains Mono', monospace, Consolas, sans-serif;
+  color: var(--accent-cyan);
+  font-size: 11px;
+  font-weight: 600;
+  background: rgba(6, 182, 212, 0.1);
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+/* Sliders */
+input[type="range"] {
+  -webkit-appearance: none;
+  width: 100%;
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.15);
+  outline: none;
+  transition: background 0.2s;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--accent-cyan);
+  cursor: pointer;
+  box-shadow: 0 0 6px var(--accent-cyan);
+  transition: transform 0.1s;
+}
+
+input[type="range"]::-webkit-slider-thumb:hover {
+  transform: scale(1.2);
+}
+
+/* Switches & Buttons */
+.switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 0;
+}
+
+.switch {
+  position: relative;
+  display: inline-block;
+  width: 44px;
+  height: 24px;
+}
+
+.switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.slider-switch {
+  position: absolute;
+  cursor: pointer;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(255, 255, 255, 0.15);
+  transition: .3s;
+  border-radius: 24px;
+}
+
+.slider-switch:before {
+  position: absolute;
+  content: "";
+  height: 18px;
+  width: 18px;
+  left: 3px;
+  bottom: 3px;
+  background-color: white;
+  transition: .3s;
+  border-radius: 50%;
+}
+
+input:checked + .slider-switch {
+  background-color: var(--accent-emerald);
+}
+
+input:checked + .slider-switch:before {
+  transform: translateX(20px);
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, #0284c7, #06b6d4);
+  border: none;
+  color: white;
+  padding: 10px 16px;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 12px;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+  width: 100%;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.btn-primary:hover {
+  opacity: 0.9;
+  box-shadow: var(--shadow-glow);
+}
+
+.btn-secondary {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--border-color);
+  color: var(--text-main);
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-secondary:hover {
+  background: rgba(255, 255, 255, 0.15);
+  border-color: var(--accent-cyan);
+}
+
+.button-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+/* Preset buttons */
+.preset-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.chip {
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid var(--border-color);
+  color: var(--text-muted);
+  font-size: 11px;
+  padding: 4px 10px;
+  border-radius: 14px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.chip:hover, .chip.active {
+  background: rgba(6, 182, 212, 0.15);
+  border-color: var(--accent-cyan);
+  color: var(--accent-cyan);
+}
+
+/* Right HUD / Camera Controls */
+.viewport-hud {
+  position: absolute;
+  top: 86px;
+  right: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  z-index: 10;
+  pointer-events: none;
+}
+
+.hud-panel {
+  pointer-events: auto;
+  padding: 12px;
+}
+
+.hud-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  margin-bottom: 8px;
+}
+
+.cam-btn-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.cam-btn {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-color);
+  color: var(--text-main);
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 11px;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-align: center;
+}
+
+.cam-btn:hover, .cam-btn.active {
+  background: rgba(6, 182, 212, 0.2);
+  border-color: var(--accent-cyan);
+  color: #fff;
+}
+
+/* Attitude Indicators / Gauges */
+.instruments-box {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+}
+
+.gauge-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.gauge-canvas {
+  width: 100px;
+  height: 100px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.15);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+
+.gauge-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+
+.gauge-readout {
+  font-family: 'JetBrains Mono', monospace, Consolas, sans-serif;
+  font-size: 10px;
+  color: var(--accent-cyan);
+}
+
+/* Bottom Telemetry & Graphs Panel */
+.telemetry-tray {
+  position: absolute;
+  bottom: 16px;
+  left: 390px;
+  right: 16px;
+  height: 180px;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 16px;
+  transition: all 0.3s ease;
+}
+
+.sidebar.collapsed ~ .telemetry-tray {
+  left: 16px;
+}
+
+.telemetry-tray.collapsed {
+  height: 42px;
+  overflow: hidden;
+}
+
+.telemetry-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.telemetry-title {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--accent-cyan);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.telemetry-badges {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+
+.telem-stat {
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.telem-stat .val {
+  font-family: 'JetBrains Mono', monospace, Consolas, sans-serif;
+  font-weight: 700;
+  color: #fff;
+}
+
+.graphs-container {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 12px;
+  min-height: 0;
+}
+
+.chart-wrapper {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.3);
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  overflow: hidden;
+}
+
+.chart-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Floating 3D Overlays */
+.overlay-legend {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  display: flex;
+  gap: 12px;
+  font-size: 10px;
+  background: rgba(0,0,0,0.6);
+  padding: 3px 8px;
+  border-radius: 4px;
+  pointer-events: none;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.legend-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+/* Drone status callout */
+.drone-overlay-card {
+  position: absolute;
+  top: 360px;
+  right: 16px;
+  width: 220px;
+  padding: 12px;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.drone-status-tag {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border-radius: 4px;
+  display: inline-block;
+  align-self: flex-start;
+}
+
+.tag-idle { background: rgba(156, 163, 175, 0.2); color: #d1d5db; }
+.tag-tracking { background: rgba(59, 130, 246, 0.2); color: #60a5fa; }
+.tag-landing { background: rgba(245, 158, 11, 0.2); color: #fbbf24; }
+.tag-landed { background: rgba(16, 185, 129, 0.2); color: #34d399; }
+.tag-aborted { background: rgba(244, 63, 94, 0.2); color: #fb7185; }
+
+/* Modal / Specs Sheet */
+.modal-backdrop {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background: rgba(0, 0, 0, 0.75);
+  backdrop-filter: blur(8px);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+
+.modal-backdrop.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.modal-content {
+  width: 780px;
+  max-width: 90vw;
+  max-height: 85vh;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 20px 50px rgba(0,0,0,0.8);
+}
+
+.modal-header {
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.modal-body {
+  padding: 24px;
+  overflow-y: auto;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #d1d5db;
+}
+
+.specs-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 16px 0;
+}
+
+.specs-table th, .specs-table td {
+  padding: 8px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  text-align: left;
+}
+
+.specs-table th {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--accent-cyan);
+  font-weight: 600;
+}
+
+.specs-table tr:nth-child(even) {
+  background: rgba(255, 255, 255, 0.02);
+}
+
+/* Tooltip */
+.tooltip-3d {
+  position: absolute;
+  z-index: 20;
+  background: rgba(0, 0, 0, 0.85);
+  border: 1px solid var(--accent-cyan);
+  color: #fff;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 11px;
+  pointer-events: none;
+  display: none;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+}
+
+  </style>
+  <!-- Three.js & OrbitControls via CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+</head>
+<body>
+
+  <!-- 3D WebGL Canvas Container -->
+  <div id="viewport-container"></div>
+
+  <!-- Header Application Bar -->
+  <header class="app-header glass-panel">
+    <div class="brand-section">
+      <div class="brand-badge">NSDS</div>
+      <div class="app-title">
+        STABILIZING PLATFORM SIMULATOR
+        <span class="app-subtitle">2-Axis Central-Pivot Marine Landing Pad</span>
+      </div>
+    </div>
+
+    <div class="header-status-group">
+      <div class="status-indicator" id="status-indicator">
+        <span class="status-dot"></span>
+        <span id="status-text">STABILIZER ACTIVE (DUAL-IMU CLOSED-LOOP)</span>
+      </div>
+      <div class="switch-row" style="gap: 10px;">
+        <span style="font-size: 11px; font-weight: 700; color: #9ca3af;">ACTIVE STABILIZATION</span>
+        <label class="switch">
+          <input type="checkbox" id="stabilizer-toggle" checked>
+          <span class="slider-switch"></span>
+        </label>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <button class="btn-icon" id="btn-sound-toggle" title="Sound FX Toggle">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+        </svg>
+      </button>
+      <button class="btn-icon" id="btn-specs-modal" title="CAD Specifications & Kinematics Reference">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10"></circle>
+          <line x1="12" y1="16" x2="12" y2="12"></line>
+          <line x1="12" y1="8" x2="12.01" y2="8"></line>
+        </svg>
+      </button>
+      <button class="btn-icon" id="btn-export-csv" title="Export Telemetry CSV">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+          <polyline points="7 10 12 15 17 10"></polyline>
+          <line x1="12" y1="15" x2="12" y2="3"></line>
+        </svg>
+      </button>
+      <button class="btn-icon" id="btn-toggle-sidebar" title="Toggle Controls Sidebar">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+          <line x1="9" y1="3" x2="9" y2="21"></line>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Left Sidebar: Controls & Modes -->
+  <aside class="sidebar glass-panel">
+    <div class="sidebar-tabs">
+      <button class="tab-btn active" data-tab="stabilize">🌊 Sea Wave</button>
+      <button class="tab-btn" data-tab="manual">🎮 Manual</button>
+      <button class="tab-btn" data-tab="drone">🚁 Drone</button>
+      <button class="tab-btn" data-tab="cad">🔍 CAD View</button>
+    </div>
+
+    <div class="sidebar-content">
+
+      <!-- Panel 1: Sea Wave & Active Stabilization -->
+      <div id="tab-panel-stabilize" style="display: flex; flex-direction: column; gap: 14px;">
+        <div class="control-group">
+          <div class="control-group-title">
+            <span>Sea State Environment</span>
+            <span style="color: var(--accent-amber); font-size: 10px;">OCEAN SWELL</span>
+          </div>
+          <div class="preset-chips">
+            <div class="chip active" data-sea-state="calm">Calm (Bf 1)</div>
+            <div class="chip" data-sea-state="moderate">Moderate (Bf 3)</div>
+            <div class="chip" data-sea-state="rough">Rough (Bf 5)</div>
+            <div class="chip" data-sea-state="extreme">Storm (Bf 6)</div>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <div class="control-group-title">Wave Disturbance Parameters</div>
+          <div class="control-item">
+            <div class="control-label-row">
+              <span class="control-name">Vessel Roll Amplitude</span>
+              <span class="control-val" id="val-wave-roll">5.0°</span>
+            </div>
+            <input type="range" id="slider-wave-roll" min="0" max="13" step="0.5" value="5.0">
+          </div>
+          <div class="control-item">
+            <div class="control-label-row">
+              <span class="control-name">Vessel Pitch Amplitude</span>
+              <span class="control-val" id="val-wave-pitch">3.5°</span>
+            </div>
+            <input type="range" id="slider-wave-pitch" min="0" max="10" step="0.5" value="3.5">
+          </div>
+          <div class="control-item">
+            <div class="control-label-row">
+              <span class="control-name">Wave Period (T)</span>
+              <span class="control-val" id="val-wave-period">5.0s</span>
+            </div>
+            <input type="range" id="slider-wave-period" min="2.0" max="10.0" step="0.5" value="5.0">
+          </div>
+        </div>
+
+        <div class="control-group">
+          <div class="control-group-title">Stabilization Architecture</div>
+          <div style="font-size: 11px; line-height: 1.5; color: #9ca3af; margin-bottom: 8px;">
+            Dual BNO085 IMU Sensor Fusion: Base IMU measures boat disturbances for feedforward cancellation, while Platform IMU corrects residual dynamic error via closed-loop PID.
+          </div>
+          <div class="button-grid">
+            <button class="btn-secondary" id="btn-reset-neutral">Level Platform (0°)</button>
+            <button class="btn-secondary" onclick="sim.mode='sine_sweep'">Sine Chirp Test</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Panel 2: Manual Direct Tilt Override -->
+      <div id="tab-panel-manual" style="display: none; flex-direction: column; gap: 14px;">
+        <div class="control-group">
+          <div class="control-group-title">Direct Platform Attitude Override</div>
+          <div style="font-size: 11px; color: #9ca3af; margin-bottom: 12px;">
+            Directly command platform tilt. Inverse kinematics calculates exact required crank arm angles (alpha_roll, alpha_pitch).
+          </div>
+          <div class="control-item">
+            <div class="control-label-row">
+              <span class="control-name">Platform Roll (φ)</span>
+              <span class="control-val" id="val-manual-roll">0.0°</span>
+            </div>
+            <input type="range" id="slider-manual-roll" min="-13.0" max="13.0" step="0.2" value="0.0">
+          </div>
+          <div class="control-item">
+            <div class="control-label-row">
+              <span class="control-name">Platform Pitch (θ)</span>
+              <span class="control-val" id="val-manual-pitch">0.0°</span>
+            </div>
+            <input type="range" id="slider-manual-pitch" min="-13.0" max="13.0" step="0.2" value="0.0">
+          </div>
+          <button class="btn-secondary" style="width: 100%; margin-top: 8px;" onclick="document.getElementById('slider-manual-roll').value=0; document.getElementById('slider-manual-pitch').value=0; sim.manualPlatform.rollDeg=0; sim.manualPlatform.pitchDeg=0; document.getElementById('val-manual-roll').textContent='0.0°'; document.getElementById('val-manual-pitch').textContent='0.0°';">
+            Zero Both Axes
+          </button>
+        </div>
+      </div>
+
+      <!-- Panel 3: Autonomous Drone Landing -->
+      <div id="tab-panel-drone" style="display: none; flex-direction: column; gap: 14px;">
+        <div class="control-group">
+          <div class="control-group-title">Quadcopter Visual Guidance</div>
+          <div style="font-size: 11px; color: #9ca3af; margin-bottom: 10px;">
+            Autonomous drone uses downward camera to track the 300mm / 60mm nested AprilTag on the platform pad.
+          </div>
+          <button class="btn-primary" id="btn-drone-deploy" style="margin-bottom: 8px;">
+            🚀 Deploy Drone to Station (Hover)
+          </button>
+          <button class="btn-secondary" id="btn-drone-land" style="width: 100%; margin-bottom: 8px; border-color: var(--accent-emerald);">
+            🎯 Attempt Autonomous Landing
+          </button>
+          <button class="btn-secondary" id="btn-drone-abort" style="width: 100%; border-color: var(--accent-rose); color: #fb7185;">
+            ⛔ Emergency Abort / Wave-Off
+          </button>
+        </div>
+      </div>
+
+      <!-- Panel 4: CAD Inspection & Exploded View -->
+      <div id="tab-panel-cad" style="display: none; flex-direction: column; gap: 14px;">
+        <div class="control-group">
+          <div class="control-group-title">CAD Mechanism Inspector</div>
+          <div class="control-item">
+            <div class="control-label-row">
+              <span class="control-name">Exploded View Separation</span>
+              <span class="control-val" id="val-exploded-view">0%</span>
+            </div>
+            <input type="range" id="slider-exploded-view" min="0" max="100" step="1" value="0">
+          </div>
+          <div class="switch-row" style="margin-top: 10px;">
+            <span class="control-name">X-Ray Wireframe Mode</span>
+            <label class="switch">
+              <input type="checkbox" id="wireframe-toggle">
+              <span class="slider-switch"></span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </aside>
+
+  <!-- Right Floating HUD: Camera Views & PFD Gauges -->
+  <div class="viewport-hud">
+    <!-- Camera Preset Panel -->
+    <div class="hud-panel glass-panel">
+      <div class="hud-title">Camera Perspectives</div>
+      <div class="cam-btn-grid">
+        <button class="cam-btn active" data-cam="orbit">3D Orbit</button>
+        <button class="cam-btn" data-cam="pitch_view">Pitch View</button>
+        <button class="cam-btn" data-cam="roll_view">Roll View</button>
+        <button class="cam-btn" data-cam="top_view">Top Deck</button>
+        <button class="cam-btn" data-cam="deck_view">Ship Deck</button>
+        <button class="cam-btn" data-cam="drone_fpv">Drone FPV</button>
+      </div>
+    </div>
+
+    <!-- Dual Attitude Indicator Gauges (Base vs Platform) -->
+    <div class="hud-panel glass-panel">
+      <div class="hud-title">IMU Attitude Indicators</div>
+      <div class="instruments-box">
+        <div class="gauge-card">
+          <canvas id="gauge-base" class="gauge-canvas"></canvas>
+          <span class="gauge-label">Base IMU #1 (Boat)</span>
+          <span class="gauge-readout" id="hud-vessel-pitch">+0.0°</span>
+        </div>
+        <div class="gauge-card">
+          <canvas id="gauge-platform" class="gauge-canvas"></canvas>
+          <span class="gauge-label">Pad IMU #2 (Pad)</span>
+          <span class="gauge-readout" id="hud-plat-pitch" style="color: var(--accent-emerald);">+0.0°</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Drone Mission Status Overlay Card -->
+  <div class="drone-overlay-card glass-panel">
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+      <span style="font-size: 11px; font-weight: 700; color: #fff;">DRONE FLIGHT</span>
+      <span class="drone-status-tag tag-idle" id="drone-status-tag">IDLE</span>
+    </div>
+    <div id="drone-status-msg" style="font-size: 11px; color: #9ca3af; line-height: 1.3;">
+      Quadcopter standing by on hover.
+    </div>
+    <div style="display: flex; justify-content: space-between; font-size: 10px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 6px;">
+      <span style="color: #9ca3af;">Pad Clearance:</span>
+      <span id="drone-alt-val" style="font-family: monospace; font-weight: 700; color: var(--accent-cyan);">120 cm</span>
+    </div>
+  </div>
+
+  <!-- Bottom Telemetry & Strip Charts Panel -->
+  <footer class="telemetry-tray glass-panel">
+    <div class="telemetry-header">
+      <div class="telemetry-title">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+        </svg>
+        Real-Time Avionics Telemetry
+      </div>
+      <div class="telemetry-badges">
+        <div class="telem-stat">
+          <span style="color: #9ca3af;">Vessel:</span>
+          <span class="val" id="hud-vessel-roll" style="color: var(--accent-amber);">0.0°</span>
+        </div>
+        <div class="telem-stat">
+          <span style="color: #9ca3af;">Stabilized Deck:</span>
+          <span class="val" id="hud-plat-roll" style="color: var(--accent-cyan);">0.0°</span>
+        </div>
+        <div class="telem-stat">
+          <span style="color: #9ca3af;">Crank Pitch:</span>
+          <span class="val" id="hud-crank-pitch">0.0°</span>
+        </div>
+        <div class="telem-stat">
+          <span style="color: #9ca3af;">Crank Roll:</span>
+          <span class="val" id="hud-crank-roll">0.0°</span>
+        </div>
+        <div class="telem-stat">
+          <span style="color: #9ca3af;">RMS Error:</span>
+          <span class="val" id="hud-rms-error" style="color: var(--accent-emerald);">0.00°</span>
+        </div>
+        <div class="telem-stat">
+          <span style="color: #9ca3af;">Peak:</span>
+          <span class="val" id="hud-peak-error" style="color: var(--accent-rose);">0.0°</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="graphs-container">
+      <div class="chart-wrapper">
+        <div class="overlay-legend">
+          <div class="legend-item"><span class="legend-dot" style="background: #f59e0b;"></span>Vessel Roll</div>
+          <div class="legend-item"><span class="legend-dot" style="background: #f43f5e;"></span>Vessel Pitch</div>
+          <div class="legend-item"><span class="legend-dot" style="background: #06b6d4;"></span>Pad Roll (Stab)</div>
+          <div class="legend-item"><span class="legend-dot" style="background: #10b981;"></span>Pad Pitch (Stab)</div>
+        </div>
+        <canvas id="chart-attitude" class="chart-canvas"></canvas>
+      </div>
+
+      <div class="chart-wrapper">
+        <div class="overlay-legend">
+          <div class="legend-item"><span class="legend-dot" style="background: #38bdf8;"></span>Tracking Error (deg)</div>
+        </div>
+        <canvas id="chart-error" class="chart-canvas"></canvas>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Modal: CAD Engineering Specs & Kinematic Documentation -->
+  <div class="modal-backdrop" id="specs-modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 style="color: #fff; font-size: 15px; font-weight: 700; letter-spacing: 0.5px;">
+          NSDS PLATFORM CAD & KINEMATIC SPECIFICATIONS
+        </h3>
+        <button class="btn-icon" id="close-specs-btn" style="border:none;">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p>
+          Master assembly envelope and dimensional layout for the <strong>2-Axis Central-Pivot Self-Balancing Drone Landing Platform</strong>, modeled directly from the CAD master specifications in <code>Gemini Chat.pdf</code>.
+        </p>
+
+        <table class="specs-table">
+          <thead>
+            <tr>
+              <th>Kinematic Parameter</th>
+              <th>Metric (mm)</th>
+              <th>Imperial (in)</th>
+              <th>Description / CAD Reference</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Total Platform Width</strong></td>
+              <td>762 mm</td>
+              <td>30.00"</td>
+              <td>Regular Octagonal landing deck flat-to-flat span</td>
+            </tr>
+            <tr>
+              <td><strong>Deck Height at Level (0° Tilt)</strong></td>
+              <td>185 mm</td>
+              <td>7.28"</td>
+              <td>Base plate top surface to underside of plywood sub-base</td>
+            </tr>
+            <tr>
+              <td><strong>Central U-Joint Pivot Center (Z_pivot)</strong></td>
+              <td>170 mm</td>
+              <td>6.69"</td>
+              <td>Universal Joint cross-pin height above base plate (Cardan Joint)</td>
+            </tr>
+            <tr>
+              <td><strong>Upper Pushrod Attachment Radius (R)</strong></td>
+              <td>175 mm</td>
+              <td>6.89"</td>
+              <td>Radial distance from (0,0) to upper Heim ball-joint centers</td>
+            </tr>
+            <tr>
+              <td><strong>Pitch Pushrod Upper Coordinate</strong></td>
+              <td>(0, +175, 170) mm</td>
+              <td>(0, +6.89", 6.69")</td>
+              <td>12 O'Clock position under plywood sub-base</td>
+            </tr>
+            <tr>
+              <td><strong>Roll Pushrod Upper Coordinate</strong></td>
+              <td>(+175, 0, 170) mm</td>
+              <td>(+6.89", 0, 6.69")</td>
+              <td>3 O'Clock position under plywood sub-base (90° orthogonal)</td>
+            </tr>
+            <tr>
+              <td><strong>Motor Output Shaft Height (Z_shaft)</strong></td>
+              <td>35 mm</td>
+              <td>1.38"</td>
+              <td>Centerline of gearbox shaft above base plate</td>
+            </tr>
+            <tr>
+              <td><strong>Crank Arm Effective Radius (r)</strong></td>
+              <td>40 mm</td>
+              <td>1.57"</td>
+              <td>Motor shaft center to lower rod-end ball center</td>
+            </tr>
+            <tr>
+              <td><strong>Pushrod Center-to-Center Length (L)</strong></td>
+              <td>135 mm</td>
+              <td>5.31"</td>
+              <td>Equal to Z_pivot - Z_shaft (crank is horizontal 0° when level)</td>
+            </tr>
+            <tr>
+              <td><strong>Motor Shaft Axis Offset</strong></td>
+              <td>135 mm</td>
+              <td>5.31"</td>
+              <td>Radial distance of crank tip (175 - 40 mm) so pushrod is vertical at 0°</td>
+            </tr>
+            <tr>
+              <td><strong>Max Operational Tilt Range</strong></td>
+              <td>±13.0°</td>
+              <td>±13.0°</td>
+              <td>Achieved at ~±80° motor crank arm rotation</td>
+            </tr>
+            <tr>
+              <td><strong>Mechanical Hard Stops</strong></td>
+              <td>±15.0°</td>
+              <td>±15.0°</td>
+              <td>4x rubber bumper posts at R = 190 mm along ±X and ±Y</td>
+            </tr>
+            <tr>
+              <td><strong>Actuators</strong></td>
+              <td colspan="3">2x RATTMMOTOR 17HS4401G-PG5.18 planetary geared NEMA 17 steppers (5.18:1 ratio)</td>
+            </tr>
+            <tr>
+              <td><strong>Avionics & Sensor Fusion</strong></td>
+              <td colspan="3">Teensy 4.1 microcontroller, 2x TB6600 stepper drivers, 2x BNO085 9-DOF IMUs</td>
+            </tr>
+            <tr>
+              <td><strong>Visual Landing Target</strong></td>
+              <td colspan="3">300 mm outer AprilTag + 60 mm inner nested AprilTag for continuous long & short range docking</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+<script>
+/**
+ * NSDS Platform Kinematics Engine
+ * 2-Axis Central-Pivot Mechanism
+ * Author: NSDS Stabilization Simulation
+ *
+ * Mechanical Spec:
+ * - Center pivot height (Z_pivot): 170 mm
+ * - Upper Heim joint radius (R): 175 mm
+ * - Motor shaft height (Z_shaft): 35 mm
+ * - Crank arm radius (r): 40 mm
+ * - Pushrod length (L): 135 mm
+ * - Motor shaft offset (X_off, Y_off): 135 mm
+ * - Gearbox: 5.18:1 planetary reduction on NEMA 17 (200 steps/rev, 1/16 microstepping = 3200 steps/rev)
+ */
+
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) {
+    module.exports = factory();
+  } else {
+    root.NSDSKinematics = factory();
+  }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  // Constants (in millimeters and radians)
+  const SPEC = {
+    Z_PIVOT: 170.0,        // mm: Height of U-joint center above base
+    Z_SHAFT: 35.0,         // mm: Height of motor output shaft
+    R_UPPER: 175.0,        // mm: Radial distance of upper Heim ball joints from center
+    R_CRANK: 40.0,         // mm: Center-to-center crank arm radius
+    L_PUSHROD: 135.0,      // mm: Center-to-center pushrod length
+    MOTOR_OFFSET: 135.0,   // mm: Radial offset of motor shaft center from base origin
+    HARD_STOP_ANGLE_DEG: 15.0,
+    MAX_OPERATIONAL_DEG: 13.0,
+    MAX_CRANK_ANGLE_DEG: 85.0,
+    GEAR_RATIO: 5.18,
+    STEPS_PER_REV: 200 * 16 * 5.18 // 16,576 microsteps per output shaft revolution
+  };
+
+  /**
+   * Vector3 helper utilities
+   */
+  const V3 = {
+    create: (x = 0, y = 0, z = 0) => [x, y, z],
+    copy: (out, a) => { out[0] = a[0]; out[1] = a[1]; out[2] = a[2]; return out; },
+    sub: (out, a, b) => { out[0] = a[0] - b[0]; out[1] = a[1] - b[1]; out[2] = a[2] - b[2]; return out; },
+    add: (out, a, b) => { out[0] = a[0] + b[0]; out[1] = a[1] + b[1]; out[2] = a[2] + b[2]; return out; },
+    length: (a) => Math.hypot(a[0], a[1], a[2]),
+    distance: (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]),
+    dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+    scale: (out, a, s) => { out[0] = a[0] * s; out[1] = a[1] * s; out[2] = a[2] * s; return out; },
+    normalize: (out, a) => {
+      const len = Math.hypot(a[0], a[1], a[2]) || 1;
+      out[0] = a[0] / len; out[1] = a[1] / len; out[2] = a[2] / len;
+      return out;
+    }
+  };
+
+  /**
+   * Calculates Platform Rotation Matrix R_plat(roll, pitch)
+   * roll (phi): rotation about Y-axis (tilts left/right at X = +R)
+   * pitch (theta): rotation about X-axis (tilts nose up/down at Y = +R)
+   *
+   * Convention:
+   * +Pitch tilts +Y up (nose up)
+   * +Roll tilts +X up (right wing up)
+   */
+  function getPlatformRotationMatrix(rollRad, pitchRad) {
+    const cp = Math.cos(pitchRad);
+    const sp = Math.sin(pitchRad);
+    const cr = Math.cos(rollRad);
+    const sr = Math.sin(rollRad);
+
+    // R = Rx(pitch) * Ry(-roll)
+    // Rx(pitch):
+    // [ 1    0    0   ]
+    // [ 0    cp  -sp  ]
+    // [ 0    sp   cp  ]
+    // Ry(-roll):
+    // [ cr   0  -sr   ]
+    // [ 0    1    0   ]
+    // [ sr   0   cr   ]
+    return [
+      cr,            0,   -sr,
+      -sp * sr,     cp,   -sp * cr,
+      cp * sr,      sp,    cp * cr
+    ];
+  }
+
+  /**
+   * Applies 3x3 rotation matrix to local vector [lx, ly, lz]
+   */
+  function transformVector(out, R, v) {
+    const x = v[0], y = v[1], z = v[2];
+    out[0] = R[0] * x + R[1] * y + R[2] * z;
+    out[1] = R[3] * x + R[4] * y + R[5] * z;
+    out[2] = R[6] * x + R[7] * y + R[8] * z;
+    return out;
+  }
+
+  /**
+   * Computes 3D coordinates of Upper Heim Ball Joints under platform
+   * @param {number} rollRad
+   * @param {number} pitchRad
+   * @returns {{ pitchUpper: [number,number,number], rollUpper: [number,number,number], normal: [number,number,number] }}
+   */
+  function getUpperAttachmentPoints(rollRad, pitchRad) {
+    const R = getPlatformRotationMatrix(rollRad, pitchRad);
+
+    // Local upper mounts relative to U-joint center (0, 0, Z_PIVOT)
+    // Pitch Upper mount is at 12 o'clock: [0, +R_UPPER, 0]
+    // Roll Upper mount is at 3 o'clock: [+R_UPPER, 0, 0]
+    const pLocalPitch = [0, SPEC.R_UPPER, 0];
+    const pLocalRoll = [SPEC.R_UPPER, 0, 0];
+    const pLocalNormal = [0, 0, 1];
+
+    const pitchUpper = [0, 0, 0];
+    const rollUpper = [0, 0, 0];
+    const normal = [0, 0, 0];
+
+    transformVector(pitchUpper, R, pLocalPitch);
+    transformVector(rollUpper, R, pLocalRoll);
+    transformVector(normal, R, pLocalNormal);
+
+    // Translate to world/base coordinates
+    pitchUpper[2] += SPEC.Z_PIVOT;
+    rollUpper[2] += SPEC.Z_PIVOT;
+
+    return { pitchUpper, rollUpper, normal, rotationMatrix: R };
+  }
+
+  /**
+   * Computes 3D coordinates of Lower Crank Tip Ball Joints given crank angles
+   * @param {number} crankPitchRad - Angle of pitch crank arm from horizontal (rad)
+   * @param {number} crankRollRad - Angle of roll crank arm from horizontal (rad)
+   */
+  function getLowerAttachmentPoints(crankPitchRad, crankRollRad) {
+    // Pitch motor sits on Y axis at Y = +MOTOR_OFFSET (135mm), shaft at Z_SHAFT (35mm)
+    // Crank rotates in Y-Z plane. At angle 0, crank extends +Y to Y = 135 + 40 = 175mm.
+    const pitchLower = [
+      0,
+      SPEC.MOTOR_OFFSET + SPEC.R_CRANK * Math.cos(crankPitchRad),
+      SPEC.Z_SHAFT + SPEC.R_CRANK * Math.sin(crankPitchRad)
+    ];
+
+    // Roll motor sits on X axis at X = +MOTOR_OFFSET (135mm), shaft at Z_SHAFT (35mm)
+    // Crank rotates in X-Z plane. At angle 0, crank extends +X to X = 135 + 40 = 175mm.
+    const rollLower = [
+      SPEC.MOTOR_OFFSET + SPEC.R_CRANK * Math.cos(crankRollRad),
+      0,
+      SPEC.Z_SHAFT + SPEC.R_CRANK * Math.sin(crankRollRad)
+    ];
+
+    return { pitchLower, rollLower };
+  }
+
+  /**
+   * Analytical Inverse Kinematics (IK)
+   * Given desired Platform Roll and Pitch angles, calculates the required
+   * Crank Arm angles (alpha_pitch, alpha_roll) to satisfy pushrod length L = 135 mm.
+   *
+   * @param {number} rollRad - Desired platform roll (radians)
+   * @param {number} pitchRad - Desired platform pitch (radians)
+   * @returns {{
+   *   crankPitchRad: number,
+   *   crankRollRad: number,
+   *   crankPitchDeg: number,
+   *   crankRollDeg: number,
+   *   valid: boolean,
+   *   warning: string|null
+   * }}
+   */
+  function solveInverseKinematics(rollRad, pitchRad) {
+    // 1. Get Upper Heim points
+    const { pitchUpper, rollUpper } = getUpperAttachmentPoints(rollRad, pitchRad);
+
+    const r = SPEC.R_CRANK;
+    const L = SPEC.L_PUSHROD;
+    const yOff = SPEC.MOTOR_OFFSET;
+    const xOff = SPEC.MOTOR_OFFSET;
+    const zShaft = SPEC.Z_SHAFT;
+
+    // --- Pitch Linkage Solution ---
+    // Lower ball joint C_p = [0, yOff + r*cos(alpha_p), zShaft + r*sin(alpha_p)]
+    // Upper ball joint P_p = [P_x, P_y, P_z]
+    // Constraint: (P_x - 0)^2 + (P_y - (yOff + r*cos(a)))^2 + (P_z - (zShaft + r*sin(a)))^2 = L^2
+    const deltaY_p = pitchUpper[1] - yOff;
+    const deltaZ_p = pitchUpper[2] - zShaft;
+    const K1_p = 2 * r * deltaY_p;
+    const K2_p = 2 * r * deltaZ_p;
+    const K3_p = Math.pow(pitchUpper[0], 2) + Math.pow(deltaY_p, 2) + Math.pow(deltaZ_p, 2) + Math.pow(r, 2) - Math.pow(L, 2);
+
+    const rho_p = Math.hypot(K1_p, K2_p);
+    let validPitch = true;
+    let crankPitchRad = 0;
+
+    if (rho_p < 1e-6 || Math.abs(K3_p / rho_p) > 1.0) {
+      validPitch = false;
+    } else {
+      const psi_p = Math.atan2(K2_p, K1_p);
+      const ac_p = Math.acos(Math.max(-1, Math.min(1, K3_p / rho_p)));
+      crankPitchRad = psi_p - ac_p;
+    }
+
+    // --- Roll Linkage Solution ---
+    // Lower ball joint C_r = [xOff + r*cos(alpha_r), 0, zShaft + r*sin(alpha_r)]
+    // Upper ball joint P_r = [P_x, P_y, P_z]
+    const deltaX_r = rollUpper[0] - xOff;
+    const deltaZ_r = rollUpper[2] - zShaft;
+    const K1_r = 2 * r * deltaX_r;
+    const K2_r = 2 * r * deltaZ_r;
+    const K3_r = Math.pow(rollUpper[1], 2) + Math.pow(deltaX_r, 2) + Math.pow(deltaZ_r, 2) + Math.pow(r, 2) - Math.pow(L, 2);
+
+    const rho_r = Math.hypot(K1_r, K2_r);
+    let validRoll = true;
+    let crankRollRad = 0;
+
+    if (rho_r < 1e-6 || Math.abs(K3_r / rho_r) > 1.0) {
+      validRoll = false;
+    } else {
+      const psi_r = Math.atan2(K2_r, K1_r);
+      const ac_r = Math.acos(Math.max(-1, Math.min(1, K3_r / rho_r)));
+      crankRollRad = psi_r - ac_r;
+    }
+
+    const crankPitchDeg = crankPitchRad * (180 / Math.PI);
+    const crankRollDeg = crankRollRad * (180 / Math.PI);
+
+    let warning = null;
+    const maxCrank = SPEC.MAX_CRANK_ANGLE_DEG;
+    if (Math.abs(crankPitchDeg) > maxCrank || Math.abs(crankRollDeg) > maxCrank) {
+      warning = 'Actuator stroke limit exceeded (>85°)';
+    }
+
+    return {
+      crankPitchRad,
+      crankRollRad,
+      crankPitchDeg,
+      crankRollDeg,
+      valid: validPitch && validRoll,
+      warning
+    };
+  }
+
+  /**
+   * Forward Kinematics (FK) via fast 2D Newton-Raphson Solver
+   * Given crank arm angles, computes the resulting platform roll & pitch angles.
+   *
+   * @param {number} crankPitchRad
+   * @param {number} crankRollRad
+   * @param {number} [initialRoll=0]
+   * @param {number} [initialPitch=0]
+   * @returns {{ rollRad: number, pitchRad: number, rollDeg: number, pitchDeg: number, converged: boolean }}
+   */
+  function solveForwardKinematics(crankPitchRad, crankRollRad, initialRoll = 0, initialPitch = 0) {
+    const { pitchLower, rollLower } = getLowerAttachmentPoints(crankPitchRad, crankRollRad);
+    const targetL2 = SPEC.L_PUSHROD * SPEC.L_PUSHROD;
+
+    let roll = initialRoll;
+    let pitch = initialPitch;
+    const maxIter = 10;
+    const tol = 1e-6;
+    let converged = false;
+
+    for (let i = 0; i < maxIter; i++) {
+      const { pitchUpper, rollUpper } = getUpperAttachmentPoints(roll, pitch);
+
+      const dPitch = V3.distance(pitchUpper, pitchLower);
+      const dRoll = V3.distance(rollUpper, rollLower);
+
+      const f1 = dRoll * dRoll - targetL2;
+      const f2 = dPitch * dPitch - targetL2;
+
+      if (Math.abs(f1) < tol && Math.abs(f2) < tol) {
+        converged = true;
+        break;
+      }
+
+      // Numerical Jacobian df/d[roll, pitch]
+      const eps = 1e-4;
+      const upRollEps = getUpperAttachmentPoints(roll + eps, pitch);
+      const upPitchEps = getUpperAttachmentPoints(roll, pitch + eps);
+
+      const J11 = (Math.pow(V3.distance(upRollEps.rollUpper, rollLower), 2) - (dRoll * dRoll)) / eps;
+      const J12 = (Math.pow(V3.distance(upPitchEps.rollUpper, rollLower), 2) - (dRoll * dRoll)) / eps;
+      const J21 = (Math.pow(V3.distance(upRollEps.pitchUpper, pitchLower), 2) - (dPitch * dPitch)) / eps;
+      const J22 = (Math.pow(V3.distance(upPitchEps.pitchUpper, pitchLower), 2) - (dPitch * dPitch)) / eps;
+
+      const det = J11 * J22 - J12 * J21;
+      if (Math.abs(det) < 1e-8) break;
+
+      const deltaRoll = (J22 * f1 - J12 * f2) / det;
+      const deltaPitch = (-J21 * f1 + J11 * f2) / det;
+
+      roll -= deltaRoll;
+      pitch -= deltaPitch;
+
+      if (Math.hypot(deltaRoll, deltaPitch) < tol) {
+        converged = true;
+        break;
+      }
+    }
+
+    return {
+      rollRad: roll,
+      pitchRad: pitch,
+      rollDeg: roll * (180 / Math.PI),
+      pitchDeg: pitch * (180 / Math.PI),
+      converged
+    };
+  }
+
+  /**
+   * Complete Kinematic State: returns exact 3D coordinates for all moving parts
+   */
+  function computeFullAssemblyState(rollRad, pitchRad) {
+    const ik = solveInverseKinematics(rollRad, pitchRad);
+    const upper = getUpperAttachmentPoints(rollRad, pitchRad);
+    const lower = getLowerAttachmentPoints(ik.crankPitchRad, ik.crankRollRad);
+
+    const pitchPushrodVec = [0, 0, 0];
+    const rollPushrodVec = [0, 0, 0];
+    V3.sub(pitchPushrodVec, upper.pitchUpper, lower.pitchLower);
+    V3.sub(rollPushrodVec, upper.rollUpper, lower.rollLower);
+
+    const pitchLen = V3.length(pitchPushrodVec);
+    const rollLen = V3.length(rollPushrodVec);
+
+    // Motor shaft centers
+    const pitchMotorShaft = [0, SPEC.MOTOR_OFFSET, SPEC.Z_SHAFT];
+    const rollMotorShaft = [SPEC.MOTOR_OFFSET, 0, SPEC.Z_SHAFT];
+
+    return {
+      rollRad,
+      pitchRad,
+      rollDeg: rollRad * (180 / Math.PI),
+      pitchDeg: pitchRad * (180 / Math.PI),
+      ik,
+      upper,
+      lower,
+      pitchPushrodVec,
+      rollPushrodVec,
+      pitchPushrodLength: pitchLen,
+      rollPushrodLength: rollLen,
+      lengthErrorPitch: Math.abs(pitchLen - SPEC.L_PUSHROD),
+      lengthErrorRoll: Math.abs(rollLen - SPEC.L_PUSHROD),
+      pitchMotorShaft,
+      rollMotorShaft,
+      uJointCenter: [0, 0, SPEC.Z_PIVOT]
+    };
+  }
+
+  return {
+    SPEC,
+    V3,
+    getPlatformRotationMatrix,
+    getUpperAttachmentPoints,
+    getLowerAttachmentPoints,
+    solveInverseKinematics,
+    solveForwardKinematics,
+    computeFullAssemblyState
+  };
+});
+
+</script>
+<script>
+/**
+ * NSDS Platform Simulation Engine
+ * Maritime Wave Environment, Dual-IMU Active Stabilization Controller,
+ * and Autonomous Drone Landing Dynamics.
+ */
+
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) {
+    module.exports = factory(require('./kinematics'));
+  } else {
+    root.NSDSSimulation = factory(root.NSDSKinematics);
+  }
+})(typeof self !== 'undefined' ? self : this, function (Kinematics) {
+  'use strict';
+
+  // Sea State Presets
+  const SEA_STATES = {
+    calm: {
+      name: 'Calm Harbor (Beaufort 1)',
+      rollAmp: 1.5,
+      pitchAmp: 1.0,
+      heaveAmp: 0.05,
+      period: 7.0
+    },
+    moderate: {
+      name: 'Moderate Chop (Beaufort 3)',
+      rollAmp: 5.0,
+      pitchAmp: 3.5,
+      heaveAmp: 0.15,
+      period: 5.0
+    },
+    rough: {
+      name: 'Rough Sea (Beaufort 5)',
+      rollAmp: 9.5,
+      pitchAmp: 6.5,
+      heaveAmp: 0.30,
+      period: 4.2
+    },
+    extreme: {
+      name: 'Storm Swell (Beaufort 6)',
+      rollAmp: 13.0,
+      pitchAmp: 9.0,
+      heaveAmp: 0.45,
+      period: 3.5
+    }
+  };
+
+  /**
+   * Main Simulation Manager
+   */
+  class SimulationEngine {
+    constructor() {
+      // Simulation Time
+      this.time = 0;
+      this.dt = 1 / 60;
+      this.isPaused = false;
+      this.timeScale = 1.0;
+
+      // Operating Mode: 'stabilize' | 'manual_platform' | 'manual_actuators' | 'sine_sweep'
+      this.mode = 'stabilize';
+      this.stabilizerEnabled = true;
+
+      // Vessel Wave Disturbance State
+      this.waveParams = {
+        enabled: true,
+        rollAmpDeg: 6.0,
+        pitchAmpDeg: 4.0,
+        heaveAmpMeters: 0.15,
+        periodSec: 5.0,
+        frequencyRad: (2 * Math.PI) / 5.0,
+        irregularity: 0.35 // secondary harmonic ratio
+      };
+
+      // Vessel Current State (World frame)
+      this.vessel = {
+        rollRad: 0,
+        pitchRad: 0,
+        rollDeg: 0,
+        pitchDeg: 0,
+        heaveMeters: 0,
+        rollVel: 0,
+        pitchVel: 0
+      };
+
+      // Manual User Overrides (when in manual mode)
+      this.manualPlatform = {
+        rollDeg: 0,
+        pitchDeg: 0
+      };
+      this.manualActuators = {
+        crankPitchDeg: 0,
+        crankRollDeg: 0
+      };
+
+      // Platform State (Relative to Vessel & World)
+      this.platform = {
+        // Relative to vessel deck
+        relRollRad: 0,
+        relPitchRad: 0,
+        relRollDeg: 0,
+        relPitchDeg: 0,
+        // World absolute (what the drone sees & what IMU2 measures)
+        worldRollRad: 0,
+        worldPitchRad: 0,
+        worldRollDeg: 0,
+        worldPitchDeg: 0,
+        // Residual tracking error
+        errorRollDeg: 0,
+        errorPitchDeg: 0,
+        rmsErrorDeg: 0
+      };
+
+      // Full Kinematic Assembly State
+      this.assemblyState = null;
+
+      // Controller Parameters (Dual-IMU Feedforward + PID)
+      this.controller = {
+        feedforwardGain: 1.0,
+        kp: 1.4,
+        ki: 0.15,
+        kd: 0.08,
+        filterCutoffHz: 25.0,
+        integralRoll: 0,
+        integralPitch: 0,
+        lastErrorRoll: 0,
+        lastErrorPitch: 0,
+        // Stepper Limits (planetary geared NEMA 17)
+        maxShaftSpeedDegS: 120.0, // deg/s
+        maxShaftAccelDegS2: 800.0,
+        actualCrankPitchDeg: 0,
+        actualCrankRollDeg: 0,
+        crankPitchVel: 0,
+        crankRollVel: 0
+      };
+
+      // Drone Flight & Autonomous Landing State
+      this.drone = {
+        enabled: true,
+        state: 'IDLE', // 'IDLE', 'HOVER', 'APPROACH', 'DESCEND', 'LANDED', 'ABORTED'
+        pos: [0, 0, 1.2], // meters in world [X, Y, Z]
+        vel: [0, 0, 0],
+        attitude: [0, 0, 0], // roll, pitch, yaw
+        rotorSpeed: 0, // rad/s
+        rotorAngle: 0,
+        cameraLocked: false,
+        landingProgress: 0,
+        altitudeAbovePad: 1.2,
+        landingPadOffset: [0, 0],
+        touchdownTimer: 0,
+        statusMessage: 'Ready on Standby'
+      };
+
+      // Performance Metrics Buffer
+      this.metrics = {
+        rmsWindow: [],
+        peakError: 0,
+        totalCycles: 0,
+        powerDrawEstimateWatts: 12.5
+      };
+
+      this.init();
+    }
+
+    init() {
+      this.applySeaState('moderate');
+      this.resetController();
+    }
+
+    applySeaState(key) {
+      if (!SEA_STATES[key]) return;
+      const s = SEA_STATES[key];
+      this.waveParams.rollAmpDeg = s.rollAmp;
+      this.waveParams.pitchAmpDeg = s.pitchAmp;
+      this.waveParams.heaveAmpMeters = s.heaveAmp;
+      this.waveParams.periodSec = s.period;
+      this.waveParams.frequencyRad = (2 * Math.PI) / s.period;
+    }
+
+    resetController() {
+      this.controller.integralRoll = 0;
+      this.controller.integralPitch = 0;
+      this.controller.lastErrorRoll = 0;
+      this.controller.lastErrorPitch = 0;
+      this.controller.actualCrankPitchDeg = 0;
+      this.controller.actualCrankRollDeg = 0;
+      this.controller.crankPitchVel = 0;
+      this.controller.crankRollVel = 0;
+      this.metrics.rmsWindow = [];
+      this.metrics.peakError = 0;
+    }
+
+    /**
+     * Updates Vessel Wave Disturbances
+     */
+    updateVesselMotion(dt) {
+      if (!this.waveParams.enabled) {
+        this.vessel.rollRad = 0;
+        this.vessel.pitchRad = 0;
+        this.vessel.heaveMeters = 0;
+        this.vessel.rollDeg = 0;
+        this.vessel.pitchDeg = 0;
+        return;
+      }
+
+      const t = this.time;
+      const w = this.waveParams.frequencyRad;
+      const rollAmp = (this.waveParams.rollAmpDeg * Math.PI) / 180;
+      const pitchAmp = (this.waveParams.pitchAmpDeg * Math.PI) / 180;
+      const heaveAmp = this.waveParams.heaveAmpMeters;
+      const r = this.waveParams.irregularity;
+
+      // Multi-harmonic ocean swell (synthesizing realistic sea surface dynamics)
+      const roll1 = rollAmp * Math.sin(w * t);
+      const roll2 = rollAmp * r * Math.sin(1.68 * w * t + 0.85);
+      const roll3 = rollAmp * 0.15 * Math.cos(2.4 * w * t + 1.8);
+      this.vessel.rollRad = roll1 + roll2 + roll3;
+
+      const pitch1 = pitchAmp * Math.cos(w * 0.92 * t + 0.4);
+      const pitch2 = pitchAmp * r * Math.sin(1.47 * w * t + 1.3);
+      this.vessel.pitchRad = pitch1 + pitch2;
+
+      this.vessel.heaveMeters = heaveAmp * Math.sin(w * t - Math.PI / 4) + (heaveAmp * 0.3 * Math.cos(1.8 * w * t));
+
+      this.vessel.rollDeg = this.vessel.rollRad * (180 / Math.PI);
+      this.vessel.pitchDeg = this.vessel.pitchRad * (180 / Math.PI);
+    }
+
+    /**
+     * Executes Active Stabilization Loop
+     */
+    updateStabilization(dt) {
+      const vRoll = this.vessel.rollRad;
+      const vPitch = this.vessel.pitchRad;
+
+      let targetRelRollRad = 0;
+      let targetRelPitchRad = 0;
+
+      if (this.mode === 'stabilize') {
+        if (this.stabilizerEnabled) {
+          // Feedforward: to keep the platform level relative to world horizon (world roll/pitch = 0),
+          // the relative tilt of the platform relative to vessel must counteract vessel tilt!
+          // relRoll = -vesselRoll, relPitch = -vesselPitch
+          const ffRoll = -this.controller.feedforwardGain * vRoll;
+          const ffPitch = -this.controller.feedforwardGain * vPitch;
+
+          // Feedback PID on residual world error
+          const worldErrorRoll = -(this.platform.worldRollRad || 0);
+          const worldErrorPitch = -(this.platform.worldPitchRad || 0);
+
+          this.controller.integralRoll += worldErrorRoll * dt;
+          this.controller.integralPitch += worldErrorPitch * dt;
+
+          // Anti-windup
+          this.controller.integralRoll = Math.max(-0.2, Math.min(0.2, this.controller.integralRoll));
+          this.controller.integralPitch = Math.max(-0.2, Math.min(0.2, this.controller.integralPitch));
+
+          const dRoll = (worldErrorRoll - this.controller.lastErrorRoll) / dt;
+          const dPitch = (worldErrorPitch - this.controller.lastErrorPitch) / dt;
+          this.controller.lastErrorRoll = worldErrorRoll;
+          this.controller.lastErrorPitch = worldErrorPitch;
+
+          const pidRoll = this.controller.kp * worldErrorRoll + this.controller.ki * this.controller.integralRoll + this.controller.kd * dRoll;
+          const pidPitch = this.controller.kp * worldErrorPitch + this.controller.ki * this.controller.integralPitch + this.controller.kd * dPitch;
+
+          targetRelRollRad = ffRoll + pidRoll;
+          targetRelPitchRad = ffPitch + pidPitch;
+        } else {
+          // Stabilizer OFF: Platform rests aligned with vessel deck (rel = 0)
+          targetRelRollRad = 0;
+          targetRelPitchRad = 0;
+        }
+      } else if (this.mode === 'manual_platform') {
+        targetRelRollRad = (this.manualPlatform.rollDeg * Math.PI) / 180;
+        targetRelPitchRad = (this.manualPlatform.pitchDeg * Math.PI) / 180;
+      } else if (this.mode === 'sine_sweep') {
+        const sweepFreq = 0.5 + 0.1 * this.time;
+        const amp = 8.0 * (Math.PI / 180);
+        targetRelRollRad = amp * Math.sin(2 * Math.PI * sweepFreq * this.time);
+        targetRelPitchRad = amp * Math.cos(2 * Math.PI * sweepFreq * this.time);
+      }
+
+      // Hard conical limits on relative angles (13.0° max operational envelope)
+      const maxRel = (Kinematics.SPEC.MAX_OPERATIONAL_DEG * Math.PI) / 180;
+      const combinedRel = Math.hypot(targetRelRollRad, targetRelPitchRad);
+      if (combinedRel > maxRel) {
+        const scale = maxRel / combinedRel;
+        targetRelRollRad *= scale;
+        targetRelPitchRad *= scale;
+      }
+
+      // Solve Inverse Kinematics for target crank angles
+      const ik = Kinematics.solveInverseKinematics(targetRelRollRad, targetRelPitchRad);
+
+      // Model Stepper Motor Dynamic Lag & Velocity/Accel Limits
+      const maxVel = (this.controller.maxShaftSpeedDegS * Math.PI) / 180;
+      const targetCrankPitchRad = ik.crankPitchRad;
+      const targetCrankRollRad = ik.crankRollRad;
+
+      // Simple 2nd-order dynamic response for realistic motor motion
+      const currentCrankPitchRad = (this.controller.actualCrankPitchDeg * Math.PI) / 180;
+      const currentCrankRollRad = (this.controller.actualCrankRollDeg * Math.PI) / 180;
+
+      const deltaPitch = targetCrankPitchRad - currentCrankPitchRad;
+      const deltaRoll = targetCrankRollRad - currentCrankRollRad;
+
+      const stepPitch = Math.max(-maxVel * dt, Math.min(maxVel * dt, deltaPitch * 15 * dt));
+      const stepRoll = Math.max(-maxVel * dt, Math.min(maxVel * dt, deltaRoll * 15 * dt));
+
+      const newCrankPitchRad = currentCrankPitchRad + stepPitch;
+      const newCrankRollRad = currentCrankRollRad + stepRoll;
+
+      this.controller.actualCrankPitchDeg = newCrankPitchRad * (180 / Math.PI);
+      this.controller.actualCrankRollDeg = newCrankRollRad * (180 / Math.PI);
+
+      // Solve Forward Kinematics to find actual achieved relative platform angles
+      const fk = Kinematics.solveForwardKinematics(newCrankPitchRad, newCrankRollRad, targetRelRollRad, targetRelPitchRad);
+
+      this.platform.relRollRad = fk.rollRad;
+      this.platform.relPitchRad = fk.pitchRad;
+      this.platform.relRollDeg = fk.rollDeg;
+      this.platform.relPitchDeg = fk.pitchDeg;
+
+      // World Platform Angles = Vessel Orientation + Platform Relative Orientation
+      // For small to moderate angles: world = vessel + rel
+      this.platform.worldRollRad = this.vessel.rollRad + this.platform.relRollRad;
+      this.platform.worldPitchRad = this.vessel.pitchRad + this.platform.relPitchRad;
+      this.platform.worldRollDeg = this.platform.worldRollRad * (180 / Math.PI);
+      this.platform.worldPitchDeg = this.platform.worldPitchRad * (180 / Math.PI);
+
+      // Error relative to horizontal (0, 0)
+      this.platform.errorRollDeg = this.platform.worldRollDeg;
+      this.platform.errorPitchDeg = this.platform.worldPitchDeg;
+
+      // Update full 3D assembly coordinates for renderer
+      this.assemblyState = Kinematics.computeFullAssemblyState(this.platform.relRollRad, this.platform.relPitchRad);
+
+      // Compute RMS error over a sliding window
+      const combinedError = Math.hypot(this.platform.errorRollDeg, this.platform.errorPitchDeg);
+      this.metrics.rmsWindow.push(combinedError);
+      if (this.metrics.rmsWindow.length > 180) this.metrics.rmsWindow.shift();
+
+      let sumSq = 0;
+      for (let i = 0; i < this.metrics.rmsWindow.length; i++) {
+        sumSq += this.metrics.rmsWindow[i] * this.metrics.rmsWindow[i];
+      }
+      this.platform.rmsErrorDeg = Math.sqrt(sumSq / this.metrics.rmsWindow.length);
+
+      if (combinedError > this.metrics.peakError) {
+        this.metrics.peakError = combinedError;
+      }
+    }
+
+    /**
+     * Autonomous Quadcopter Guidance & Landing Simulation
+     */
+    updateDrone(dt) {
+      if (!this.drone.enabled) return;
+
+      const d = this.drone;
+      // Landing Pad Target position in world coordinates
+      // The platform center is at:
+      // X = 0, Y = 0 (relative to vessel origin)
+      // Height = vessel.heave + (Z_PIVOT + DeckThickness) = vessel.heave + (0.170 + 0.019) = vessel.heave + 0.189m
+      const padWorldZ = this.vessel.heaveMeters + 0.189;
+      const padWorldX = 0;
+      const padWorldY = 0;
+
+      // Check current pad tilt in world frame
+      const currentTiltDeg = Math.hypot(this.platform.worldRollDeg, this.platform.worldPitchDeg);
+
+      // Spinning rotors animation
+      d.rotorAngle += d.rotorSpeed * dt;
+
+      switch (d.state) {
+        case 'IDLE':
+          d.rotorSpeed = 50;
+          d.pos[0] = 0;
+          d.pos[1] = 0;
+          d.pos[2] = 1.4;
+          d.statusMessage = 'Hovering over deck — ready to command landing';
+          break;
+
+        case 'HOVER':
+          d.rotorSpeed = 220;
+          // Hold station at 1.2 m
+          d.pos[0] += (padWorldX - d.pos[0]) * 3.0 * dt;
+          d.pos[1] += (padWorldY - d.pos[1]) * 3.0 * dt;
+          d.pos[2] += (padWorldZ + 1.0 - d.pos[2]) * 2.5 * dt;
+          d.cameraLocked = true;
+          d.statusMessage = 'Visual servo locked on AprilTag';
+          break;
+
+        case 'APPROACH':
+          d.rotorSpeed = 240;
+          // Align precisely with AprilTag
+          d.pos[0] += (padWorldX - d.pos[0]) * 4.0 * dt;
+          d.pos[1] += (padWorldY - d.pos[1]) * 4.0 * dt;
+          d.pos[2] += (padWorldZ + 0.45 - d.pos[2]) * 2.0 * dt;
+          d.statusMessage = 'Descending toward target center...';
+
+          if (Math.abs(d.pos[2] - (padWorldZ + 0.45)) < 0.05) {
+            d.state = 'DESCEND';
+          }
+          break;
+
+        case 'DESCEND':
+          d.rotorSpeed = 210;
+          // Slower descent to touchdown
+          d.pos[0] += (padWorldX - d.pos[0]) * 5.0 * dt;
+          d.pos[1] += (padWorldY - d.pos[1]) * 5.0 * dt;
+          d.pos[2] -= 0.18 * dt; // descent rate 18 cm/s
+
+          const altitude = d.pos[2] - padWorldZ;
+          d.statusMessage = `Final touchdown approach: ${(altitude * 100).toFixed(0)} cm`;
+
+          // Touchdown threshold
+          if (altitude <= 0.03) {
+            d.pos[2] = padWorldZ + 0.03;
+
+            // Touchdown criteria evaluation:
+            // If the landing pad tilt is low (stabilized), landing succeeds!
+            // If platform is tilting heavily (> 4.5°), drone tips over or slips!
+            if (currentTiltDeg < 4.0) {
+              d.state = 'LANDED';
+              d.rotorSpeed = 40;
+              d.statusMessage = '✓ TOUCHDOWN SUCCESSFUL! Deck stabilized.';
+            } else {
+              // Unstable deck!
+              if (currentTiltDeg > 8.0) {
+                d.state = 'ABORTED';
+                d.statusMessage = '⚠ EMERGENCY ABORT! Deck tilt > 8° (Slip / Tip hazard)';
+              } else {
+                d.state = 'LANDED';
+                d.rotorSpeed = 40;
+                d.statusMessage = '⚠ Rough landing: Deck tilt ' + currentTiltDeg.toFixed(1) + '°';
+              }
+            }
+          }
+          break;
+
+        case 'LANDED':
+          // Firmly anchored to platform surface
+          d.pos[0] = padWorldX;
+          d.pos[1] = padWorldY;
+          d.pos[2] = padWorldZ + 0.03;
+          d.attitude[0] = (this.platform.worldRollDeg * Math.PI) / 180;
+          d.attitude[1] = (this.platform.worldPitchDeg * Math.PI) / 180;
+          d.rotorSpeed = Math.max(0, d.rotorSpeed - 60 * dt);
+          break;
+
+        case 'ABORTED':
+          // Full throttle wave-off
+          d.rotorSpeed = 350;
+          d.pos[2] += 1.2 * dt;
+          d.statusMessage = 'Wave-off: Climbing to safety altitude';
+          if (d.pos[2] > padWorldZ + 1.2) {
+            d.state = 'HOVER';
+          }
+          break;
+      }
+
+      d.altitudeAbovePad = Math.max(0, d.pos[2] - padWorldZ);
+      d.landingPadOffset = [d.pos[0] - padWorldX, d.pos[1] - padWorldY];
+    }
+
+    /**
+     * Step the Entire Simulation Forward
+     */
+    step(customDt) {
+      if (this.isPaused) return;
+
+      const dt = (customDt || this.dt) * this.timeScale;
+      this.time += dt;
+
+      this.updateVesselMotion(dt);
+      this.updateStabilization(dt);
+      this.updateDrone(dt);
+    }
+  }
+
+  return {
+    SEA_STATES,
+    SimulationEngine
+  };
+});
+
+</script>
+<script>
+/**
+ * NSDS Platform 3D Scene Engine (Three.js)
+ * High-fidelity 3D CAD visualization with parametric mechanical components,
+ * ocean wave simulation, dynamic linkages, and quadcopter drone.
+ */
+
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) {
+    module.exports = factory(require('./kinematics'));
+  } else {
+    root.NSDSScene = factory(root.NSDSKinematics);
+  }
+})(typeof self !== 'undefined' ? self : this, function (Kinematics) {
+  'use strict';
+
+  class SceneManager {
+    constructor(containerElement) {
+      this.container = containerElement;
+      this.width = containerElement.clientWidth;
+      this.height = containerElement.clientHeight;
+
+      // Three.js Core
+      this.scene = null;
+      this.camera = null;
+      this.renderer = null;
+      this.controls = null;
+
+      // 3D Groups
+      this.worldGroup = null;
+      this.vesselGroup = null;
+      this.basePlateGroup = null;
+      this.uJointBaseFork = null;
+      this.uJointCrossPin = null;
+      this.uJointTopFork = null;
+      this.platformGroup = null;
+
+      // Actuators & Linkages
+      this.pitchMotorGroup = null;
+      this.pitchCrankGroup = null;
+      this.pitchPushrodMesh = null;
+      this.pitchHeimLower = null;
+      this.pitchHeimUpper = null;
+
+      this.rollMotorGroup = null;
+      this.rollCrankGroup = null;
+      this.rollPushrodMesh = null;
+      this.rollHeimLower = null;
+      this.rollHeimUpper = null;
+
+      // Environment & Drone
+      this.oceanMesh = null;
+      this.droneGroup = null;
+      this.dronePropellers = [];
+      this.targetReticle = null;
+
+      // Visualization Toggles
+      this.wireframeMode = false;
+      this.showKinematicVectors = false;
+      this.showDimensions = false;
+      this.explodedViewFactor = 0; // 0 = fully assembled, 1 = exploded
+
+      // Vector Helpers
+      this.kinematicArrows = [];
+
+      // Active Camera Preset
+      this.currentCamPreset = 'orbit';
+
+      this.init();
+    }
+
+    init() {
+      // 1. Scene setup
+      this.scene = new THREE.Scene();
+      this.scene.background = new THREE.Color(0x0a0e17);
+      this.scene.fog = new THREE.FogExp2(0x0a0e17, 0.08);
+
+      // 2. Camera setup (zoomed out for full platform & ocean visibility)
+      this.camera = new THREE.PerspectiveCamera(45, this.width / this.height, 0.02, 100);
+      this.camera.position.set(1.5, 1.2, 1.5);
+
+      // 3. Renderer setup
+      this.renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: false,
+        powerPreference: 'high-performance'
+      });
+      this.renderer.setSize(this.width, this.height);
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      this.renderer.shadowMap.enabled = true;
+      this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      this.renderer.toneMappingExposure = 1.1;
+      this.container.appendChild(this.renderer.domElement);
+
+      // 4. OrbitControls
+      if (typeof THREE.OrbitControls !== 'undefined') {
+        this.controls = new THREE.OrbitControls(this.camera, this.renderer.domElement);
+        this.controls.enableDamping = true;
+        this.controls.dampingFactor = 0.05;
+        this.controls.maxPolarAngle = Math.PI / 2 + 0.1;
+        this.controls.minDistance = 0.2;
+        this.controls.maxDistance = 6.0;
+        this.controls.target.set(0, 0.17, 0); // Focus on U-joint center
+      }
+
+      // 5. Lighting
+      this.setupLighting();
+
+      // 6. Build 3D Models
+      this.createMaterials();
+      this.buildOceanEnvironment();
+      this.buildVesselDeck();
+      this.buildNSDSPlatformAssembly();
+      this.buildDrone();
+
+      // Resize listener
+      window.addEventListener('resize', () => this.onWindowResize());
+    }
+
+    setupLighting() {
+      const ambientLight = new THREE.AmbientLight(0xddeeff, 0.6);
+      this.scene.add(ambientLight);
+
+      // Main Sun / Key Light
+      const dirLight = new THREE.DirectionalLight(0xffffff, 1.2);
+      dirLight.position.set(2.5, 4.0, 2.0);
+      dirLight.castShadow = true;
+      dirLight.shadow.mapSize.width = 2048;
+      dirLight.shadow.mapSize.height = 2048;
+      dirLight.shadow.camera.near = 0.5;
+      dirLight.shadow.camera.far = 10;
+      dirLight.shadow.camera.left = -1.2;
+      dirLight.shadow.camera.right = 1.2;
+      dirLight.shadow.camera.top = 1.2;
+      dirLight.shadow.camera.bottom = -1.2;
+      dirLight.shadow.bias = -0.0005;
+      this.scene.add(dirLight);
+
+      // Blue fill light from ocean
+      const oceanBounceLight = new THREE.DirectionalLight(0x0284c7, 0.4);
+      oceanBounceLight.position.set(-2, -1, -2);
+      this.scene.add(oceanBounceLight);
+
+      // Subtle cyan rim light
+      const rimLight = new THREE.DirectionalLight(0x06b6d4, 0.5);
+      rimLight.position.set(-2, 2, -2);
+      this.scene.add(rimLight);
+    }
+
+    createMaterials() {
+      // PBR Materials for realistic engineering finish
+      this.materials = {
+        aluminumAnodized: new THREE.MeshStandardMaterial({
+          color: 0x475569,
+          roughness: 0.35,
+          metalness: 0.85
+        }),
+        aluminumBright: new THREE.MeshStandardMaterial({
+          color: 0xd1d5db,
+          roughness: 0.25,
+          metalness: 0.9
+        }),
+        chromeSteel: new THREE.MeshStandardMaterial({
+          color: 0xffffff,
+          roughness: 0.1,
+          metalness: 0.98
+        }),
+        brassBronze: new THREE.MeshStandardMaterial({
+          color: 0xd97706,
+          roughness: 0.3,
+          metalness: 0.8
+        }),
+        motorBlack: new THREE.MeshStandardMaterial({
+          color: 0x18181b,
+          roughness: 0.6,
+          metalness: 0.4
+        }),
+        rubberBlack: new THREE.MeshStandardMaterial({
+          color: 0x1f2937,
+          roughness: 0.9,
+          metalness: 0.05
+        }),
+        evaFoam: new THREE.MeshStandardMaterial({
+          color: 0x1e293b,
+          roughness: 0.95,
+          metalness: 0.0
+        }),
+        pcbPurple: new THREE.MeshStandardMaterial({
+          color: 0x581c87,
+          roughness: 0.4,
+          metalness: 0.2
+        }),
+        goldPad: new THREE.MeshStandardMaterial({
+          color: 0xf59e0b,
+          roughness: 0.2,
+          metalness: 0.9
+        }),
+        marinePlywood: this.createProceduralWoodMaterial(),
+        aprilTagPlate: this.createAprilTagMaterial(),
+        acrylicClear: new THREE.MeshPhysicalMaterial({
+          color: 0xffffff,
+          transmission: 0.9,
+          opacity: 1,
+          transparent: true,
+          roughness: 0.1,
+          ior: 1.49
+        })
+      };
+    }
+
+    createProceduralWoodMaterial() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+
+      // Base wood tone
+      ctx.fillStyle = '#b45309';
+      ctx.fillRect(0, 0, 512, 512);
+
+      // Fine grain streaks
+      for (let i = 0; i < 500; i++) {
+        const y = Math.random() * 512;
+        const h = Math.random() * 3 + 1;
+        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(146, 64, 14, 0.4)' : 'rgba(217, 119, 6, 0.3)';
+        ctx.fillRect(0, y, 512, h);
+      }
+
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.wrapS = THREE.RepeatWrapping;
+      texture.wrapT = THREE.RepeatWrapping;
+      texture.repeat.set(2, 2);
+
+      return new THREE.MeshStandardMaterial({
+        map: texture,
+        roughness: 0.6,
+        metalness: 0.05
+      });
+    }
+
+    createAprilTagMaterial() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1024;
+      canvas.height = 1024;
+      const ctx = canvas.getContext('2d');
+
+      // White target plate background
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, 1024, 1024);
+
+      // Outer border frame (350x350 mm plate)
+      ctx.strokeStyle = '#0284c7';
+      ctx.lineWidth = 12;
+      ctx.strokeRect(30, 30, 964, 964);
+
+      // Alignment crosshairs and fiducial markings
+      ctx.strokeStyle = 'rgba(2, 132, 199, 0.5)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(512, 30); ctx.lineTo(512, 160);
+      ctx.moveTo(512, 864); ctx.lineTo(512, 994);
+      ctx.moveTo(30, 512); ctx.lineTo(160, 512);
+      ctx.moveTo(864, 512); ctx.lineTo(994, 512);
+      ctx.stroke();
+
+      // Outer AprilTag (300mm outer) - Matrix pattern (tagCustom48h12 / tag36h11 layout)
+      const tagSize = 680;
+      const startX = (1024 - tagSize) / 2;
+      const startY = (1024 - tagSize) / 2;
+
+      // Solid black outer border of AprilTag
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(startX, startY, tagSize, tagSize);
+
+      // Grid of 8x8 cells for AprilTag matrix
+      const cells = 8;
+      const cellSize = tagSize / cells;
+
+      // Inner white boundary
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(startX + cellSize, startY + cellSize, tagSize - 2 * cellSize, tagSize - 2 * cellSize);
+
+      // High-contrast data bit payload pattern
+      ctx.fillStyle = '#000000';
+      const matrixPattern = [
+        [1, 0, 1, 1, 0, 1],
+        [0, 1, 0, 0, 1, 0],
+        [1, 1, 0, 0, 1, 1],
+        [0, 0, 1, 1, 0, 0],
+        [1, 0, 1, 0, 1, 1],
+        [0, 1, 1, 0, 0, 1]
+      ];
+
+      for (let r = 0; r < 6; r++) {
+        for (let c = 0; c < 6; c++) {
+          if (matrixPattern[r][c] === 1) {
+            ctx.fillRect(startX + (c + 1) * cellSize, startY + (r + 1) * cellSize, cellSize, cellSize);
+          }
+        }
+      }
+
+      // Inner Nested AprilTag (60mm inner) centered at (512, 512)
+      const innerSize = 140;
+      const innerX = 512 - innerSize / 2;
+      const innerY = 512 - innerSize / 2;
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(innerX - 8, innerY - 8, innerSize + 16, innerSize + 16);
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(innerX, innerY, innerSize, innerSize);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(innerX + 20, innerY + 20, innerSize - 40, innerSize - 40);
+
+      // Inner bits
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(innerX + 35, innerY + 35, 30, 30);
+      ctx.fillRect(innerX + 75, innerY + 75, 30, 30);
+
+      // Text ID
+      ctx.fillStyle = '#475569';
+      ctx.font = 'bold 24px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('NSDS-TAG-01 | 300mm / 60mm NESTED', 512, 1000);
+
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.anisotropy = 8;
+
+      return new THREE.MeshStandardMaterial({
+        map: texture,
+        roughness: 0.3,
+        metalness: 0.1
+      });
+    }
+
+    buildOceanEnvironment() {
+      // Animated water surface
+      const waterGeo = new THREE.PlaneGeometry(30, 30, 64, 64);
+      const waterMat = new THREE.MeshStandardMaterial({
+        color: 0x0f2d4a,
+        roughness: 0.1,
+        metalness: 0.8,
+        transparent: true,
+        opacity: 0.88,
+        wireframe: false
+      });
+      this.oceanMesh = new THREE.Mesh(waterGeo, waterMat);
+      this.oceanMesh.rotation.x = -Math.PI / 2;
+      this.oceanMesh.position.y = -0.4;
+      this.oceanMesh.receiveShadow = true;
+      this.scene.add(this.oceanMesh);
+    }
+
+    buildVesselDeck() {
+      // Main Vessel Group (moves under ocean waves)
+      this.vesselGroup = new THREE.Group();
+      this.scene.add(this.vesselGroup);
+
+      // Vessel hull / deck section
+      const hullGeo = new THREE.BoxGeometry(2.0, 0.3, 2.6);
+      const hullMat = new THREE.MeshStandardMaterial({
+        color: 0x1e293b,
+        roughness: 0.7,
+        metalness: 0.3
+      });
+      const hullMesh = new THREE.Mesh(hullGeo, hullMat);
+      hullMesh.position.y = -0.15;
+      hullMesh.receiveShadow = true;
+      this.vesselGroup.add(hullMesh);
+
+      // Teak Wood Planking Top Deck
+      const deckGeo = new THREE.BoxGeometry(1.9, 0.02, 2.5);
+      const deckMat = new THREE.MeshStandardMaterial({
+        color: 0x334155,
+        roughness: 0.8,
+        metalness: 0.1
+      });
+      const deckMesh = new THREE.Mesh(deckGeo, deckMat);
+      deckMesh.position.y = 0.005;
+      deckMesh.receiveShadow = true;
+      this.vesselGroup.add(deckMesh);
+
+      // Deck safety markings
+      const circleGeo = new THREE.RingGeometry(0.55, 0.58, 48);
+      const markMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b, side: THREE.DoubleSide });
+      const circleMark = new THREE.Mesh(circleGeo, markMat);
+      circleMark.rotation.x = -Math.PI / 2;
+      circleMark.position.y = 0.016;
+      this.vesselGroup.add(circleMark);
+
+      // Deck Railings
+      this.buildDeckRailings();
+    }
+
+    buildDeckRailings() {
+      const railMat = this.materials.aluminumBright;
+      const postGeo = new THREE.CylinderGeometry(0.01, 0.01, 0.35, 12);
+
+      const positions = [
+        [-0.9, 0.175, -1.2], [0.9, 0.175, -1.2],
+        [-0.9, 0.175, 1.2], [0.9, 0.175, 1.2],
+        [-0.9, 0.175, 0], [0.9, 0.175, 0]
+      ];
+
+      positions.forEach(pos => {
+        const post = new THREE.Mesh(postGeo, railMat);
+        post.position.set(pos[0], pos[1], pos[2]);
+        this.vesselGroup.add(post);
+      });
+    }
+
+    /**
+     * Builds the Complete NSDS Stabilizing Platform Mechanical Assembly
+     * Exactly matching CAD dimensions from Gemini Chat.pdf!
+     */
+    buildNSDSPlatformAssembly() {
+      // Base plate sits on the vessel deck
+      this.basePlateGroup = new THREE.Group();
+      this.basePlateGroup.position.set(0, 0.02, 0); // Mounted 20mm above deck
+      this.vesselGroup.add(this.basePlateGroup);
+
+      // 1. Base Plate: 400 x 400 x 6.35 mm (0.400 x 0.400 x 0.00635 m)
+      const basePlateGeo = new THREE.BoxGeometry(0.400, 0.00635, 0.400);
+      const basePlateMesh = new THREE.Mesh(basePlateGeo, this.materials.aluminumAnodized);
+      basePlateMesh.position.y = 0.00635 / 2;
+      basePlateMesh.castShadow = true;
+      basePlateMesh.receiveShadow = true;
+      this.basePlateGroup.add(basePlateMesh);
+
+      // Corner mounting bolts
+      const boltGeo = new THREE.CylinderGeometry(0.006, 0.006, 0.012, 12);
+      const boltPositions = [
+        [0.175, 0.01, 0.175], [-0.175, 0.01, 0.175],
+        [0.175, 0.01, -0.175], [-0.175, 0.01, -0.175]
+      ];
+      boltPositions.forEach(p => {
+        const bolt = new THREE.Mesh(boltGeo, this.materials.chromeSteel);
+        bolt.position.set(p[0], p[1], p[2]);
+        this.basePlateGroup.add(bolt);
+      });
+
+      // 2. Central Support Pillar: 40 x 40 mm tube, height 130 mm (0.130 m)
+      // Base flange: 80 x 80 x 6 mm
+      const pillarGroup = new THREE.Group();
+      this.basePlateGroup.add(pillarGroup);
+
+      const baseFlangeGeo = new THREE.BoxGeometry(0.080, 0.006, 0.080);
+      const baseFlange = new THREE.Mesh(baseFlangeGeo, this.materials.aluminumBright);
+      baseFlange.position.y = 0.00635 + 0.003;
+      pillarGroup.add(baseFlange);
+
+      const tubeGeo = new THREE.BoxGeometry(0.040, 0.130, 0.040);
+      const pillarTube = new THREE.Mesh(tubeGeo, this.materials.aluminumAnodized);
+      pillarTube.position.y = 0.00635 + 0.065;
+      pillarTube.castShadow = true;
+      pillarGroup.add(pillarTube);
+
+      const topFlangeGeo = new THREE.BoxGeometry(0.080, 0.006, 0.080);
+      const topFlange = new THREE.Mesh(topFlangeGeo, this.materials.aluminumBright);
+      topFlange.position.y = 0.00635 + 0.130 + 0.003;
+      pillarGroup.add(topFlange);
+
+      // 3. Central Universal Joint (U-Joint) at height Z = 170 mm (0.170 m)
+      // Composed of Lower Yoke, Cross-Pin Spider, Upper Yoke
+      this.buildUniversalJoint();
+
+      // 4. Actuator 1: Pitch Stepper Motor + Gearbox (Y = 135 mm, Z = 35 mm)
+      this.buildPitchActuator();
+
+      // 5. Actuator 2: Roll Stepper Motor + Gearbox (X = 135 mm, Z = 35 mm)
+      this.buildRollActuator();
+
+      // 6. Hard-Stop Rubber Bumpers (4x at R = 190 mm along +/-X and +/-Y, height 135 mm)
+      this.buildHardStops();
+
+      // 6b. 4x Calibration Limit Switches at polar ends of Pitch & Roll stepper range of motion
+      this.buildLimitSwitches();
+
+      // 7. Base IMU (BNO085) Breakout Board on base plate
+      this.buildBaseIMU();
+
+      // 8. IP67 Enclosure with Teensy 4.1 & Stepper Drivers
+      this.buildElectronicsBox();
+
+      // 9. Top Landing Platform (Octagonal Plywood + EVA Foam + AprilTag + Clevises + Platform IMU)
+      this.buildTopLandingPlatform();
+    }
+
+    buildUniversalJoint() {
+      // Lower Yoke (attached to pillar top at Z = 140 to 170 mm)
+      const uJointGroup = new THREE.Group();
+      uJointGroup.position.set(0, 0.170, 0); // Center of U-joint pivot
+      this.basePlateGroup.add(uJointGroup);
+
+      // Lower Yoke Fork
+      this.uJointBaseFork = new THREE.Group();
+      uJointGroup.add(this.uJointBaseFork);
+
+      const lowerForkGeo = new THREE.CylinderGeometry(0.016, 0.016, 0.030, 16);
+      const lowerForkStem = new THREE.Mesh(lowerForkGeo, this.materials.chromeSteel);
+      lowerForkStem.position.y = -0.015;
+      this.uJointBaseFork.add(lowerForkStem);
+
+      const earGeo = new THREE.BoxGeometry(0.006, 0.024, 0.014);
+      const ear1 = new THREE.Mesh(earGeo, this.materials.chromeSteel);
+      ear1.position.set(0.011, 0, 0);
+      const ear2 = new THREE.Mesh(earGeo, this.materials.chromeSteel);
+      ear2.position.set(-0.011, 0, 0);
+      this.uJointBaseFork.add(ear1);
+      this.uJointBaseFork.add(ear2);
+
+      // Cross-Pin Spider (Cardan Cross)
+      this.uJointCrossPin = new THREE.Group();
+      uJointGroup.add(this.uJointCrossPin);
+
+      const pinGeoX = new THREE.CylinderGeometry(0.004, 0.004, 0.028, 12);
+      pinGeoX.rotateZ(Math.PI / 2);
+      const pinX = new THREE.Mesh(pinGeoX, this.materials.brassBronze);
+      this.uJointCrossPin.add(pinX);
+
+      const pinGeoZ = new THREE.CylinderGeometry(0.004, 0.004, 0.028, 12);
+      pinGeoZ.rotateX(Math.PI / 2);
+      const pinZ = new THREE.Mesh(pinGeoZ, this.materials.brassBronze);
+      this.uJointCrossPin.add(pinZ);
+
+      // Upper Yoke Fork (bolted to platform underside)
+      this.uJointTopFork = new THREE.Group();
+      uJointGroup.add(this.uJointTopFork);
+
+      const topEar1 = new THREE.Mesh(earGeo, this.materials.chromeSteel);
+      topEar1.position.set(0, 0, 0.011);
+      topEar1.rotation.y = Math.PI / 2;
+      const topEar2 = new THREE.Mesh(earGeo, this.materials.chromeSteel);
+      topEar2.position.set(0, 0, -0.011);
+      topEar2.rotation.y = Math.PI / 2;
+      this.uJointTopFork.add(topEar1);
+      this.uJointTopFork.add(topEar2);
+
+      const upperFlangeGeo = new THREE.BoxGeometry(0.050, 0.005, 0.050);
+      const upperFlange = new THREE.Mesh(upperFlangeGeo, this.materials.aluminumBright);
+      upperFlange.position.y = 0.014;
+      this.uJointTopFork.add(upperFlange);
+    }
+
+    buildPitchActuator() {
+      // Actuator 1: Located at (X = 0, Y = 0.135 m, Z = 0.035 m)
+      this.pitchMotorGroup = new THREE.Group();
+      this.pitchMotorGroup.position.set(0, 0.035, 0.135);
+      this.basePlateGroup.add(this.pitchMotorGroup);
+
+      // Stepper Motor body (42.3 x 42.3 x 40 mm)
+      const motorGeo = new THREE.BoxGeometry(0.0423, 0.0423, 0.040);
+      const motorBody = new THREE.Mesh(motorGeo, this.materials.motorBlack);
+      motorBody.castShadow = true;
+      this.pitchMotorGroup.add(motorBody);
+
+      // Planetary Gearbox head (Dia 42 mm x 27.3 mm)
+      const gearboxGeo = new THREE.CylinderGeometry(0.021, 0.021, 0.0273, 20);
+      gearboxGeo.rotateZ(Math.PI / 2);
+      const gearboxMesh = new THREE.Mesh(gearboxGeo, this.materials.aluminumBright);
+      gearboxMesh.position.set(0.025, 0, 0);
+      this.pitchMotorGroup.add(gearboxMesh);
+
+      // Steel L-bracket mount (50 x 50 x 54 mm, 3mm steel)
+      const bracketGeo = new THREE.BoxGeometry(0.050, 0.054, 0.050);
+      const bracketMesh = new THREE.Mesh(bracketGeo, this.materials.aluminumAnodized);
+      bracketMesh.position.set(-0.01, -0.008, 0);
+      this.pitchMotorGroup.add(bracketMesh);
+
+      // Output Shaft: Dia 8mm x 20mm with D-cut, along X-axis
+      const shaftGeo = new THREE.CylinderGeometry(0.004, 0.004, 0.020, 16);
+      shaftGeo.rotateZ(Math.PI / 2);
+      const shaftMesh = new THREE.Mesh(shaftGeo, this.materials.chromeSteel);
+      shaftMesh.position.set(0.045, 0, 0);
+      this.pitchMotorGroup.add(shaftMesh);
+
+      // Crank Arm (r = 40 mm center-to-center)
+      this.pitchCrankGroup = new THREE.Group();
+      this.pitchCrankGroup.position.set(0.045, 0, 0); // Position on shaft
+      this.pitchMotorGroup.add(this.pitchCrankGroup);
+
+      // Crank arm body
+      const crankGeo = new THREE.BoxGeometry(0.008, 0.016, 0.048);
+      const crankMesh = new THREE.Mesh(crankGeo, this.materials.aluminumBright);
+      crankMesh.position.set(0, 0, 0.020);
+      this.pitchCrankGroup.add(crankMesh);
+
+      // Lower Heim Joint outer eyelet at crank tip
+      const heimEyeletGeo = new THREE.CylinderGeometry(0.009, 0.009, 0.008, 16);
+      heimEyeletGeo.rotateZ(Math.PI / 2);
+      this.pitchHeimLower = new THREE.Mesh(heimEyeletGeo, this.materials.chromeSteel);
+      this.pitchHeimLower.position.set(0, 0, 0.040); // 40 mm from shaft
+      this.pitchCrankGroup.add(this.pitchHeimLower);
+
+      // Pushrod (L = 135 mm): center tube + M5 threaded ends
+      this.pitchPushrodMesh = this.createPushrodMesh();
+      this.basePlateGroup.add(this.pitchPushrodMesh);
+    }
+
+    buildRollActuator() {
+      // Actuator 2: Located at (X = 0.135 m, Y = 0, Z = 0.035 m)
+      this.rollMotorGroup = new THREE.Group();
+      this.rollMotorGroup.position.set(0.135, 0.035, 0);
+      this.basePlateGroup.add(this.rollMotorGroup);
+
+      // Stepper Motor body
+      const motorGeo = new THREE.BoxGeometry(0.040, 0.0423, 0.0423);
+      const motorBody = new THREE.Mesh(motorGeo, this.materials.motorBlack);
+      motorBody.castShadow = true;
+      this.rollMotorGroup.add(motorBody);
+
+      // Planetary Gearbox head
+      const gearboxGeo = new THREE.CylinderGeometry(0.021, 0.021, 0.0273, 20);
+      gearboxGeo.rotateX(Math.PI / 2);
+      const gearboxMesh = new THREE.Mesh(gearboxGeo, this.materials.aluminumBright);
+      gearboxMesh.position.set(0, 0, 0.025);
+      this.rollMotorGroup.add(gearboxMesh);
+
+      // Mounting bracket
+      const bracketGeo = new THREE.BoxGeometry(0.050, 0.054, 0.050);
+      const bracketMesh = new THREE.Mesh(bracketGeo, this.materials.aluminumAnodized);
+      bracketMesh.position.set(0, -0.008, -0.01);
+      this.rollMotorGroup.add(bracketMesh);
+
+      // Output Shaft along Z-axis
+      const shaftGeo = new THREE.CylinderGeometry(0.004, 0.004, 0.020, 16);
+      shaftGeo.rotateX(Math.PI / 2);
+      const shaftMesh = new THREE.Mesh(shaftGeo, this.materials.chromeSteel);
+      shaftMesh.position.set(0, 0, 0.045);
+      this.rollMotorGroup.add(shaftMesh);
+
+      // Crank Arm (r = 40 mm)
+      this.rollCrankGroup = new THREE.Group();
+      this.rollCrankGroup.position.set(0, 0, 0.045);
+      this.rollMotorGroup.add(this.rollCrankGroup);
+
+      // Crank arm body
+      const crankGeo = new THREE.BoxGeometry(0.048, 0.016, 0.008);
+      const crankMesh = new THREE.Mesh(crankGeo, this.materials.aluminumBright);
+      crankMesh.position.set(0.020, 0, 0);
+      this.rollCrankGroup.add(crankMesh);
+
+      // Lower Heim Joint eyelet
+      const heimEyeletGeo = new THREE.CylinderGeometry(0.009, 0.009, 0.008, 16);
+      heimEyeletGeo.rotateX(Math.PI / 2);
+      this.rollHeimLower = new THREE.Mesh(heimEyeletGeo, this.materials.chromeSteel);
+      this.rollHeimLower.position.set(0.040, 0, 0);
+      this.rollCrankGroup.add(this.rollHeimLower);
+
+      // Pushrod (L = 135 mm)
+      this.rollPushrodMesh = this.createPushrodMesh();
+      this.basePlateGroup.add(this.rollPushrodMesh);
+    }
+
+    createPushrodMesh() {
+      const rodGroup = new THREE.Group();
+
+      // Center stiffening sleeve (Dia 8mm x 73mm aluminum tube)
+      const sleeveGeo = new THREE.CylinderGeometry(0.004, 0.004, 0.073, 16);
+      const sleeveMesh = new THREE.Mesh(sleeveGeo, this.materials.aluminumBright);
+      rodGroup.add(sleeveMesh);
+
+      // Threaded rod ends
+      const threadGeo = new THREE.CylinderGeometry(0.0025, 0.0025, 0.120, 12);
+      const threadMesh = new THREE.Mesh(threadGeo, this.materials.chromeSteel);
+      rodGroup.add(threadMesh);
+
+      // Spherical Heim Ball Joint Heads on both ends
+      const ballGeo = new THREE.SphereGeometry(0.006, 16, 16);
+      const ballTop = new THREE.Mesh(ballGeo, this.materials.brassBronze);
+      ballTop.position.y = 0.0675; // L/2 = 67.5 mm
+      rodGroup.add(ballTop);
+
+      const ballBot = new THREE.Mesh(ballGeo, this.materials.brassBronze);
+      ballBot.position.y = -0.0675;
+      rodGroup.add(ballBot);
+
+      return rodGroup;
+    }
+
+    buildHardStops() {
+      // 4 rubber bumpers at R = 190 mm (0.190 m)
+      const bumperGeo = new THREE.CylinderGeometry(0.0125, 0.0125, 0.135, 16);
+      const positions = [
+        [0.190, 0.135 / 2, 0],
+        [-0.190, 0.135 / 2, 0],
+        [0, 0.135 / 2, 0.190],
+        [0, 0.135 / 2, -0.190]
+      ];
+
+      positions.forEach(p => {
+        const bumper = new THREE.Mesh(bumperGeo, this.materials.rubberBlack);
+        bumper.position.set(p[0], p[1], p[2]);
+        this.basePlateGroup.add(bumper);
+      });
+    }
+
+    buildLimitSwitches() {
+      // 4x Calibration Limit Switches at polar ends (±80° crank travel) of Pitch & Roll steppers
+      const switchBodyGeo = new THREE.BoxGeometry(0.014, 0.008, 0.008);
+      const leverGeo = new THREE.BoxGeometry(0.016, 0.0015, 0.004);
+      const ledGeo = new THREE.BoxGeometry(0.0025, 0.002, 0.0025);
+      const ledMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+
+      // Polar end positions for Pitch stepper (at Z=0.135) and Roll stepper (at X=0.135)
+      const switchConfigs = [
+        { pos: [0.042, 0.072, 0.135], rotY: 0 },           // Pitch +Max polar end
+        { pos: [0.042, 0.008, 0.135], rotY: 0 },           // Pitch -Min polar end
+        { pos: [0.135, 0.072, 0.042], rotY: Math.PI / 2 }, // Roll +Max polar end
+        { pos: [0.135, 0.008, 0.042], rotY: Math.PI / 2 }  // Roll -Min polar end
+      ];
+
+      switchConfigs.forEach(cfg => {
+        const swGroup = new THREE.Group();
+        swGroup.position.set(cfg.pos[0], cfg.pos[1], cfg.pos[2]);
+        swGroup.rotation.y = cfg.rotY;
+
+        const body = new THREE.Mesh(switchBodyGeo, this.materials.motorBlack);
+        swGroup.add(body);
+
+        const lever = new THREE.Mesh(leverGeo, this.materials.chromeSteel);
+        lever.position.set(0, 0.005, 0);
+        lever.rotation.z = 0.22;
+        swGroup.add(lever);
+
+        const led = new THREE.Mesh(ledGeo, ledMat);
+        led.position.set(-0.004, 0.0045, 0);
+        swGroup.add(led);
+
+        this.basePlateGroup.add(swGroup);
+      });
+    }
+
+    buildBaseIMU() {
+      // BNO085 IMU #1 on base plate
+      const imuGroup = new THREE.Group();
+      imuGroup.position.set(-0.120, 0.009, 0);
+      this.basePlateGroup.add(imuGroup);
+
+      const pcbGeo = new THREE.BoxGeometry(0.0254, 0.0016, 0.0178);
+      const pcb = new THREE.Mesh(pcbGeo, this.materials.pcbPurple);
+      imuGroup.add(pcb);
+
+      const chipGeo = new THREE.BoxGeometry(0.005, 0.0015, 0.005);
+      const chip = new THREE.Mesh(chipGeo, this.materials.motorBlack);
+      chip.position.y = 0.0015;
+      imuGroup.add(chip);
+
+      // Glowing LED
+      const ledGeo = new THREE.BoxGeometry(0.0015, 0.001, 0.0015);
+      const ledMat = new THREE.MeshBasicMaterial({ color: 0x06b6d4 });
+      const led = new THREE.Mesh(ledGeo, ledMat);
+      led.position.set(0.008, 0.0015, 0.005);
+      imuGroup.add(led);
+    }
+
+    buildElectronicsBox() {
+      // IP67 enclosure (220 x 170 x 110 mm)
+      const boxGroup = new THREE.Group();
+      boxGroup.position.set(-0.090, 0.055, -0.090);
+      this.basePlateGroup.add(boxGroup);
+
+      const boxGeo = new THREE.BoxGeometry(0.120, 0.090, 0.100);
+      const boxMesh = new THREE.Mesh(boxGeo, this.materials.aluminumAnodized);
+      boxGroup.add(boxMesh);
+
+      // Transparent lid
+      const lidGeo = new THREE.BoxGeometry(0.122, 0.008, 0.102);
+      const lid = new THREE.Mesh(lidGeo, this.materials.acrylicClear);
+      lid.position.y = 0.046;
+      boxGroup.add(lid);
+
+      // Inside: Teensy 4.1 microcontroller
+      const teensyGeo = new THREE.BoxGeometry(0.061, 0.003, 0.018);
+      const teensy = new THREE.Mesh(teensyGeo, this.materials.pcbPurple);
+      teensy.position.set(0, 0.02, 0);
+      boxGroup.add(teensy);
+    }
+
+    buildTopLandingPlatform() {
+      // Platform Group: pivots at Universal Joint center (0, 0.170, 0)
+      this.platformGroup = new THREE.Group();
+      this.platformGroup.position.set(0, 0.170, 0);
+      this.basePlateGroup.add(this.platformGroup);
+
+      // 1. Marine Plywood Sub-Base: 762 mm (30.00") Square, thickness 6.35 mm
+      const halfSq = 0.381;
+      const octShape = new THREE.Shape();
+      octShape.moveTo(-halfSq, -halfSq);
+      octShape.lineTo(halfSq, -halfSq);
+      octShape.lineTo(halfSq, halfSq);
+      octShape.lineTo(-halfSq, halfSq);
+      octShape.closePath();
+
+      // 8x Weight-relief cutouts (Dia 80 mm on R = 260 mm bolt circle)
+      for (let i = 0; i < 8; i++) {
+        const holeAngle = i * (Math.PI / 4);
+        const hx = 0.260 * Math.cos(holeAngle);
+        const hy = 0.260 * Math.sin(holeAngle);
+        const holePath = new THREE.Path();
+        holePath.absarc(hx, hy, 0.040, 0, Math.PI * 2, true);
+        octShape.holes.push(holePath);
+      }
+
+      const extrudeSettings = {
+        depth: 0.00635,
+        bevelEnabled: true,
+        bevelSegments: 2,
+        steps: 1,
+        bevelSize: 0.001,
+        bevelThickness: 0.001
+      };
+      const plywoodGeo = new THREE.ExtrudeGeometry(octShape, extrudeSettings);
+      plywoodGeo.rotateX(Math.PI / 2);
+      const plywoodMesh = new THREE.Mesh(plywoodGeo, this.materials.marinePlywood);
+      plywoodMesh.position.y = 0.005; // 5mm above U-joint mounting flange
+      plywoodMesh.castShadow = true;
+      plywoodMesh.receiveShadow = true;
+      this.platformGroup.add(plywoodMesh);
+
+      // 2. EVA Foam Perimeter Cushion Ring (12.7 mm / 0.50" thickness)
+      const foamShape = new THREE.Shape();
+      foamShape.moveTo(-halfSq, -halfSq);
+      foamShape.lineTo(halfSq, -halfSq);
+      foamShape.lineTo(halfSq, halfSq);
+      foamShape.lineTo(-halfSq, halfSq);
+      foamShape.closePath();
+
+      // Center square cutout: 350 x 350 mm
+      const innerCutout = new THREE.Path();
+      innerCutout.moveTo(-0.175, -0.175);
+      innerCutout.lineTo(0.175, -0.175);
+      innerCutout.lineTo(0.175, 0.175);
+      innerCutout.lineTo(-0.175, 0.175);
+      innerCutout.closePath();
+      foamShape.holes.push(innerCutout);
+
+      const foamExtrude = {
+        depth: 0.0127,
+        bevelEnabled: true,
+        bevelSegments: 2,
+        bevelSize: 0.002,
+        bevelThickness: 0.002
+      };
+      const foamGeo = new THREE.ExtrudeGeometry(foamShape, foamExtrude);
+      foamGeo.rotateX(Math.PI / 2);
+      const foamMesh = new THREE.Mesh(foamGeo, this.materials.evaFoam);
+      foamMesh.position.y = 0.005 + 0.00635;
+      foamMesh.receiveShadow = true;
+      this.platformGroup.add(foamMesh);
+
+      // 3. Center AprilTag Target Plate (350 x 350 x 3 mm rigid plate flush with foam)
+      const tagPlateGeo = new THREE.BoxGeometry(0.350, 0.003, 0.350);
+      const tagPlateMesh = new THREE.Mesh(tagPlateGeo, this.materials.aprilTagPlate);
+      tagPlateMesh.position.y = 0.005 + 0.00635 + 0.0015;
+      tagPlateMesh.receiveShadow = true;
+      this.platformGroup.add(tagPlateMesh);
+
+      // 4. Upper Clevis Mounts under Platform (at R = 175 mm, 12 o'clock and 3 o'clock)
+      this.buildUpperClevisMounts();
+
+      // 5. Platform IMU (BNO085 #2) mounted under platform
+      const platIMU = new THREE.Group();
+      platIMU.position.set(0, 0, -0.120);
+      const imuPcbGeo = new THREE.BoxGeometry(0.0254, 0.0016, 0.0178);
+      const pcb = new THREE.Mesh(imuPcbGeo, this.materials.pcbPurple);
+      platIMU.add(pcb);
+      const ledGeo = new THREE.BoxGeometry(0.0015, 0.001, 0.0015);
+      const led = new THREE.Mesh(ledGeo, new THREE.MeshBasicMaterial({ color: 0x10b981 }));
+      led.position.set(0.008, -0.0015, 0.005);
+      platIMU.add(led);
+      this.platformGroup.add(platIMU);
+    }
+
+    buildUpperClevisMounts() {
+      // Upper clevis brackets (40 x 40 x 4 mm base with 8.2 mm gap ears)
+      const clevisGeo = new THREE.BoxGeometry(0.040, 0.015, 0.040);
+
+      // Pitch Upper Clevis: at (0, 0, 0.175) relative to platform
+      // Note: in platform local space, 12 o'clock is along +Z (or +Y in 2D math)
+      const pitchClevis = new THREE.Mesh(clevisGeo, this.materials.aluminumBright);
+      pitchClevis.position.set(0, -0.004, 0.175);
+      this.platformGroup.add(pitchClevis);
+
+      // Roll Upper Clevis: at (0.175, 0, 0)
+      const rollClevis = new THREE.Mesh(clevisGeo, this.materials.aluminumBright);
+      rollClevis.position.set(0.175, -0.004, 0);
+      this.platformGroup.add(rollClevis);
+    }
+
+    buildDrone() {
+      this.droneGroup = new THREE.Group();
+      this.droneGroup.position.set(0, 1.2, 0);
+      this.scene.add(this.droneGroup);
+
+      // Drone Central Carbon-Fiber Body
+      const bodyGeo = new THREE.BoxGeometry(0.12, 0.035, 0.12);
+      const bodyMat = new THREE.MeshStandardMaterial({
+        color: 0x0f172a,
+        roughness: 0.3,
+        metalness: 0.7
+      });
+      const bodyMesh = new THREE.Mesh(bodyGeo, bodyMat);
+      bodyMesh.castShadow = true;
+      this.droneGroup.add(bodyMesh);
+
+      // Navigation Dome / GPS Puck
+      const domeGeo = new THREE.CylinderGeometry(0.025, 0.025, 0.012, 16);
+      const domeMat = new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.2 });
+      const dome = new THREE.Mesh(domeGeo, domeMat);
+      dome.position.y = 0.022;
+      this.droneGroup.add(dome);
+
+      // 4 Carbon Arms & Motors
+      const armGeo = new THREE.CylinderGeometry(0.004, 0.004, 0.16, 12);
+      armGeo.rotateZ(Math.PI / 2);
+      const armMat = this.materials.aluminumAnodized;
+
+      const propGeo = new THREE.BoxGeometry(0.14, 0.002, 0.015);
+      const propMat = new THREE.MeshStandardMaterial({
+        color: 0x06b6d4,
+        roughness: 0.2,
+        transparent: true,
+        opacity: 0.8
+      });
+
+      const motorBellGeo = new THREE.CylinderGeometry(0.012, 0.012, 0.014, 16);
+
+      const motorAngles = [Math.PI / 4, 3 * Math.PI / 4, 5 * Math.PI / 4, 7 * Math.PI / 4];
+      const armLength = 0.13;
+
+      this.dronePropellers = [];
+
+      motorAngles.forEach((angle, idx) => {
+        const mx = armLength * Math.cos(angle);
+        const mz = armLength * Math.sin(angle);
+
+        // Arm
+        const arm = new THREE.Mesh(armGeo, armMat);
+        arm.position.set(mx / 2, 0, mz / 2);
+        arm.rotation.y = -angle;
+        this.droneGroup.add(arm);
+
+        // Motor Bell
+        const bell = new THREE.Mesh(motorBellGeo, this.materials.chromeSteel);
+        bell.position.set(mx, 0.01, mz);
+        this.droneGroup.add(bell);
+
+        // Propeller
+        const prop = new THREE.Mesh(propGeo, propMat);
+        prop.position.set(mx, 0.02, mz);
+        this.droneGroup.add(prop);
+        this.dronePropellers.push(prop);
+
+        // Navigation LEDs (Front Green, Rear Red)
+        const ledCol = (angle < Math.PI) ? 0x10b981 : 0xf43f5e;
+        const navLed = new THREE.PointLight(ledCol, 0.8, 0.4);
+        navLed.position.set(mx, -0.01, mz);
+        this.droneGroup.add(navLed);
+      });
+
+      // Landing Skids
+      const skidGeo = new THREE.BoxGeometry(0.006, 0.050, 0.16);
+      const skidMat = this.materials.aluminumBright;
+      const skidLeft = new THREE.Mesh(skidGeo, skidMat);
+      skidLeft.position.set(-0.06, -0.03, 0);
+      const skidRight = new THREE.Mesh(skidGeo, skidMat);
+      skidRight.position.set(0.06, -0.03, 0);
+      this.droneGroup.add(skidLeft);
+      this.droneGroup.add(skidRight);
+
+      // Downward Camera Visual Frustum Cone (AprilTag tracking beam)
+      const coneGeo = new THREE.ConeGeometry(0.35, 1.0, 16, 1, true);
+      coneGeo.rotateX(Math.PI);
+      const coneMat = new THREE.MeshBasicMaterial({
+        color: 0x06b6d4,
+        transparent: true,
+        opacity: 0.12,
+        side: THREE.DoubleSide
+      });
+      this.targetReticle = new THREE.Mesh(coneGeo, coneMat);
+      this.targetReticle.position.set(0, -0.5, 0);
+      this.droneGroup.add(this.targetReticle);
+    }
+
+    /**
+     * Updates Dynamic Mechanism Linkages Each Frame
+     */
+    update(simEngine) {
+      const v = simEngine.vessel;
+      const p = simEngine.platform;
+      const assembly = simEngine.assemblyState;
+      const drone = simEngine.drone;
+
+      // 1. Vessel Wave Motion (Pitch = rotation about X, Roll = rotation about Z, Heave = position.y)
+      if (this.vesselGroup) {
+        this.vesselGroup.rotation.x = -v.pitchRad;
+        this.vesselGroup.rotation.z = v.rollRad;
+        this.vesselGroup.position.y = v.heaveMeters;
+      }
+
+      // 2. Platform Relative Tilt (Pivoting at Universal Joint Z = 0.170 m)
+      if (this.platformGroup && assembly) {
+        // Platform tilts relative to base plate:
+        // Three.js Y is UP (CAD Z), Three.js Z is CAD Y (Pitch), Three.js X is CAD X (Roll)
+        this.platformGroup.rotation.x = -p.relPitchRad;
+        this.platformGroup.rotation.z = p.relRollRad;
+
+        // Animate Universal Joint Cross-Pin articulation
+        if (this.uJointCrossPin) {
+          this.uJointCrossPin.rotation.x = -p.relPitchRad;
+          this.uJointTopFork.rotation.z = p.relRollRad;
+        }
+      }
+
+      // 3. Actuator 1: Pitch Crank Arm & Pushrod
+      if (this.pitchCrankGroup && assembly) {
+        const crankPitchRad = (simEngine.controller.actualCrankPitchDeg * Math.PI) / 180;
+        this.pitchCrankGroup.rotation.x = -crankPitchRad;
+
+        // Position and Orient Pushrod between Lower Heim and Upper Heim
+        const pLower = [
+          0,
+          assembly.lower.pitchLower[2] * 0.001, // Three.js Y is CAD Z (up)
+          assembly.lower.pitchLower[1] * 0.001  // Three.js Z is CAD Y (pitch)
+        ];
+        const pUpper = [
+          assembly.upper.pitchUpper[0] * 0.001, // Three.js X is CAD X
+          assembly.upper.pitchUpper[2] * 0.001, // Three.js Y is CAD Z
+          assembly.upper.pitchUpper[1] * 0.001  // Three.js Z is CAD Y
+        ];
+
+        this.orientPushrod(this.pitchPushrodMesh, pLower, pUpper);
+      }
+
+      // 4. Actuator 2: Roll Crank Arm & Pushrod
+      if (this.rollCrankGroup && assembly) {
+        const crankRollRad = (simEngine.controller.actualCrankRollDeg * Math.PI) / 180;
+        this.rollCrankGroup.rotation.z = crankRollRad;
+
+        const rLower = [
+          assembly.lower.rollLower[0] * 0.001, // Three.js X is CAD X (roll)
+          assembly.lower.rollLower[2] * 0.001, // Three.js Y is CAD Z (up)
+          assembly.lower.rollLower[1] * 0.001  // Three.js Z is CAD Y
+        ];
+        const rUpper = [
+          assembly.upper.rollUpper[0] * 0.001,
+          assembly.upper.rollUpper[2] * 0.001,
+          assembly.upper.rollUpper[1] * 0.001
+        ];
+
+        this.orientPushrod(this.rollPushrodMesh, rLower, rUpper);
+      }
+
+      // 5. Quadcopter Drone Simulation
+      if (this.droneGroup && drone) {
+        this.droneGroup.position.set(drone.pos[0], drone.pos[2], drone.pos[1]);
+        this.droneGroup.rotation.x = drone.attitude[1];
+        this.droneGroup.rotation.z = drone.attitude[0];
+
+        // Spin propellers
+        for (let i = 0; i < this.dronePropellers.length; i++) {
+          const dir = (i % 2 === 0) ? 1 : -1;
+          this.dronePropellers[i].rotation.y = drone.rotorAngle * dir;
+        }
+
+        // Camera cone visualizer
+        if (this.targetReticle) {
+          this.targetReticle.visible = (drone.state === 'HOVER' || drone.state === 'APPROACH' || drone.state === 'DESCEND');
+          const dist = Math.max(0.1, drone.altitudeAbovePad);
+          this.targetReticle.scale.set(dist, dist, dist);
+          this.targetReticle.position.y = -dist / 2;
+        }
+      }
+
+      // 6. Camera Follow Drone Mode
+      if (this.currentCamPreset === 'drone_fpv' && drone) {
+        this.camera.position.set(drone.pos[0], drone.pos[2] + 0.02, drone.pos[1]);
+        this.camera.lookAt(0, 0.18, 0); // Looking straight down at AprilTag
+      }
+
+      // 7. Exploded View Offsets
+      if (this.explodedViewFactor > 0) {
+        this.applyExplodedView(this.explodedViewFactor);
+      }
+
+      // 8. Render
+      if (this.controls && this.currentCamPreset !== 'drone_fpv') {
+        this.controls.update();
+      }
+      this.renderer.render(this.scene, this.camera);
+    }
+
+    /**
+     * Orients and scales a pushrod mesh to connect lower & upper Heim joints
+     */
+    orientPushrod(rodMesh, p1, p2) {
+      if (!rodMesh) return;
+      const v1 = new THREE.Vector3(p1[0], p1[1], p1[2]);
+      const v2 = new THREE.Vector3(p2[0], p2[1], p2[2]);
+
+      const mid = new THREE.Vector3().addVectors(v1, v2).multiplyScalar(0.5);
+      rodMesh.position.copy(mid);
+
+      const dir = new THREE.Vector3().subVectors(v2, v1);
+      const len = dir.length();
+      dir.normalize();
+
+      // Default cylinder orientation is along Y-axis (0, 1, 0)
+      const up = new THREE.Vector3(0, 1, 0);
+      const quat = new THREE.Quaternion().setFromUnitVectors(up, dir);
+      rodMesh.quaternion.copy(quat);
+
+      // Scale to exact distance (nominal 0.135m)
+      rodMesh.scale.set(1, len / 0.135, 1);
+    }
+
+    applyExplodedView(factor) {
+      if (!this.platformGroup) return;
+      // Vertically elevate platform components
+      this.platformGroup.position.y = 0.170 + factor * 0.15;
+      if (this.pitchMotorGroup) this.pitchMotorGroup.position.z = 0.135 + factor * 0.08;
+      if (this.rollMotorGroup) this.rollMotorGroup.position.x = 0.135 + factor * 0.08;
+    }
+
+    setCameraPreset(preset) {
+      this.currentCamPreset = preset;
+      if (!this.controls) return;
+
+      this.controls.enabled = (preset !== 'drone_fpv');
+
+      switch (preset) {
+        case 'orbit':
+          this.camera.position.set(0.85, 0.75, 0.85);
+          this.controls.target.set(0, 0.17, 0);
+          break;
+        case 'pitch_view': // Side view along X
+          this.camera.position.set(0.9, 0.25, 0);
+          this.controls.target.set(0, 0.17, 0);
+          break;
+        case 'roll_view': // Front view along Z
+          this.camera.position.set(0, 0.25, 0.9);
+          this.controls.target.set(0, 0.17, 0);
+          break;
+        case 'top_view': // Top down
+          this.camera.position.set(0.001, 1.4, 0);
+          this.controls.target.set(0, 0.17, 0);
+          break;
+        case 'deck_view': // Eye-level on ship deck
+          this.camera.position.set(-0.6, 0.15, -0.6);
+          this.controls.target.set(0, 0.17, 0);
+          break;
+        case 'drone_fpv':
+          // Handled in update loop
+          break;
+      }
+    }
+
+    setWireframe(enabled) {
+      this.wireframeMode = enabled;
+      this.scene.traverse(obj => {
+        if (obj.isMesh && obj !== this.oceanMesh) {
+          obj.material.wireframe = enabled;
+        }
+      });
+    }
+
+    onWindowResize() {
+      this.width = this.container.clientWidth;
+      this.height = this.container.clientHeight;
+      this.camera.aspect = this.width / this.height;
+      this.camera.updateProjectionMatrix();
+      this.renderer.setSize(this.width, this.height);
+    }
+  }
+
+  return {
+    SceneManager
+  };
+});
+
+</script>
+<script>
+/**
+ * NSDS Platform Telemetry & Avionics Instrumentation
+ * Canvas-based Artificial Horizon (PFD) Gauges, Real-Time Dual-Channel
+ * Strip Charts, and Web Audio API Mechanical Sound Synthesizer.
+ */
+
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) {
+    module.exports = factory();
+  } else {
+    root.NSDSTelemetry = factory();
+  }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  class TelemetryManager {
+    constructor() {
+      // Canvas Elements
+      this.baseGaugeCanvas = document.getElementById('gauge-base');
+      this.platGaugeCanvas = document.getElementById('gauge-platform');
+      this.stripChartCanvas = document.getElementById('chart-attitude');
+      this.errorChartCanvas = document.getElementById('chart-error');
+
+      this.ctxBase = this.baseGaugeCanvas ? this.baseGaugeCanvas.getContext('2d') : null;
+      this.ctxPlat = this.platGaugeCanvas ? this.platGaugeCanvas.getContext('2d') : null;
+      this.ctxAttitude = this.stripChartCanvas ? this.stripChartCanvas.getContext('2d') : null;
+      this.ctxError = this.errorChartCanvas ? this.errorChartCanvas.getContext('2d') : null;
+
+      // History Buffers for Charts (rolling window of 250 data points)
+      this.historyCapacity = 250;
+      this.historyTime = [];
+      this.historyVesselRoll = [];
+      this.historyVesselPitch = [];
+      this.historyPlatRoll = [];
+      this.historyPlatPitch = [];
+      this.historyError = [];
+
+      // Audio Engine
+      this.audioCtx = null;
+      this.isAudioEnabled = false;
+      this.stepperPitchOsc = null;
+      this.stepperRollOsc = null;
+      this.stepperGain = null;
+      this.oceanNoiseNode = null;
+
+      this.initCanvases();
+    }
+
+    initCanvases() {
+      // Handle high-DPI scaling
+      [this.baseGaugeCanvas, this.platGaugeCanvas].forEach(c => {
+        if (!c) return;
+        c.width = 120;
+        c.height = 120;
+      });
+
+      this.resizeCharts();
+      window.addEventListener('resize', () => this.resizeCharts());
+    }
+
+    resizeCharts() {
+      if (this.stripChartCanvas) {
+        this.stripChartCanvas.width = this.stripChartCanvas.parentElement.clientWidth;
+        this.stripChartCanvas.height = this.stripChartCanvas.parentElement.clientHeight;
+      }
+      if (this.errorChartCanvas) {
+        this.errorChartCanvas.width = this.errorChartCanvas.parentElement.clientWidth;
+        this.errorChartCanvas.height = this.errorChartCanvas.parentElement.clientHeight;
+      }
+    }
+
+    /**
+     * Initializes Web Audio API for motor & sea sound effects
+     */
+    initAudio() {
+      if (this.audioCtx) return;
+      try {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        this.audioCtx = new AudioContext();
+
+        // Stepper motor tone generator
+        this.stepperPitchOsc = this.audioCtx.createOscillator();
+        this.stepperRollOsc = this.audioCtx.createOscillator();
+        this.stepperGain = this.audioCtx.createGain();
+
+        this.stepperPitchOsc.type = 'sawtooth';
+        this.stepperRollOsc.type = 'triangle';
+
+        this.stepperPitchOsc.frequency.setValueAtTime(100, this.audioCtx.currentTime);
+        this.stepperRollOsc.frequency.setValueAtTime(120, this.audioCtx.currentTime);
+
+        this.stepperGain.gain.setValueAtTime(0, this.audioCtx.currentTime);
+
+        this.stepperPitchOsc.connect(this.stepperGain);
+        this.stepperRollOsc.connect(this.stepperGain);
+        this.stepperGain.connect(this.audioCtx.destination);
+
+        this.stepperPitchOsc.start();
+        this.stepperRollOsc.start();
+        this.isAudioEnabled = true;
+      } catch (e) {
+        console.warn('Web Audio not available:', e);
+      }
+    }
+
+    toggleAudio() {
+      if (!this.audioCtx) {
+        this.initAudio();
+        return true;
+      }
+      if (this.audioCtx.state === 'suspended') {
+        this.audioCtx.resume();
+        this.isAudioEnabled = true;
+      } else if (this.isAudioEnabled) {
+        this.stepperGain.gain.setValueAtTime(0, this.audioCtx.currentTime);
+        this.isAudioEnabled = false;
+      } else {
+        this.isAudioEnabled = true;
+      }
+      return this.isAudioEnabled;
+    }
+
+    /**
+     * Updates Sound Pitch & Volume based on Actuator Velocity
+     */
+    updateAudio(simEngine) {
+      if (!this.audioCtx || !this.isAudioEnabled) return;
+
+      const spdPitch = Math.abs(simEngine.controller.crankPitchVel || 0);
+      const spdRoll = Math.abs(simEngine.controller.crankRollVel || 0);
+      const avgSpeed = (spdPitch + spdRoll) / 2;
+
+      // Frequency corresponds to microstepping pulse rate (100 Hz to 900 Hz)
+      const freqPitch = 120 + Math.min(800, spdPitch * 12);
+      const freqRoll = 140 + Math.min(800, spdRoll * 12);
+      const vol = Math.min(0.08, avgSpeed * 0.003);
+
+      this.stepperPitchOsc.frequency.setTargetAtTime(freqPitch, this.audioCtx.currentTime, 0.05);
+      this.stepperRollOsc.frequency.setTargetAtTime(freqRoll, this.audioCtx.currentTime, 0.05);
+      this.stepperGain.gain.setTargetAtTime(vol, this.audioCtx.currentTime, 0.05);
+    }
+
+    /**
+     * Draws an Aviation-style Attitude Indicator (Artificial Horizon)
+     */
+    drawAttitudeIndicator(ctx, rollDeg, pitchDeg, label) {
+      if (!ctx) return;
+      const w = ctx.canvas.width;
+      const h = ctx.canvas.height;
+      const cx = w / 2;
+      const cy = h / 2;
+      const radius = w / 2 - 4;
+
+      ctx.save();
+      ctx.clearRect(0, 0, w, h);
+
+      // Clip to circular gauge boundary
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.clip();
+
+      // Transform for Roll and Pitch
+      // Pitch shifts horizon up/down (pixels per degree)
+      const pitchPxPerDeg = 2.4;
+      const pitchOffset = Math.max(-radius * 0.8, Math.min(radius * 0.8, pitchDeg * pitchPxPerDeg));
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate((-rollDeg * Math.PI) / 180);
+      ctx.translate(0, pitchOffset);
+
+      // Sky (Top Blue)
+      ctx.fillStyle = '#0284c7';
+      ctx.fillRect(-w, -h * 2, w * 2, h * 2);
+
+      // Ground (Bottom Brown/Slate)
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(-w, 0, w * 2, h * 2);
+
+      // Horizon line
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-w, 0);
+      ctx.lineTo(w, 0);
+      ctx.stroke();
+
+      // Pitch Ladder Marks (+/- 5°, 10°, 15°)
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
+      ctx.lineWidth = 1.5;
+      ctx.font = '8px monospace';
+      ctx.fillStyle = '#fff';
+      ctx.textAlign = 'center';
+
+      for (let p = -15; p <= 15; p += 5) {
+        if (p === 0) continue;
+        const py = -p * pitchPxPerDeg;
+        const len = (Math.abs(p) % 10 === 0) ? 24 : 14;
+        ctx.beginPath();
+        ctx.moveTo(-len / 2, py);
+        ctx.lineTo(len / 2, py);
+        ctx.stroke();
+        if (Math.abs(p) % 10 === 0) {
+          ctx.fillText(Math.abs(p).toString(), len / 2 + 8, py + 3);
+        }
+      }
+
+      ctx.restore();
+
+      // Fixed Aircraft / Pad Reticle (crosshairs in yellow)
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(cx - 20, cy);
+      ctx.lineTo(cx - 6, cy);
+      ctx.lineTo(cx - 6, cy + 4);
+      ctx.moveTo(cx + 20, cy);
+      ctx.lineTo(cx + 6, cy);
+      ctx.lineTo(cx + 6, cy + 4);
+      ctx.arc(cx, cy, 2.5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Outer bezel ring
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    /**
+     * Appends live telemetry sample to rolling history buffers
+     */
+    pushTelemetry(time, simEngine) {
+      const v = simEngine.vessel;
+      const p = simEngine.platform;
+
+      this.historyTime.push(time);
+      this.historyVesselRoll.push(v.rollDeg);
+      this.historyVesselPitch.push(v.pitchDeg);
+      this.historyPlatRoll.push(p.worldRollDeg);
+      this.historyPlatPitch.push(p.worldPitchDeg);
+
+      const err = Math.hypot(p.worldRollDeg, p.worldPitchDeg);
+      this.historyError.push(err);
+
+      if (this.historyTime.length > this.historyCapacity) {
+        this.historyTime.shift();
+        this.historyVesselRoll.shift();
+        this.historyVesselPitch.shift();
+        this.historyPlatRoll.shift();
+        this.historyPlatPitch.shift();
+        this.historyError.shift();
+      }
+    }
+
+    /**
+     * Draws Real-Time Strip Chart (Attitude: Vessel Wave vs Platform Stabilized)
+     */
+    drawAttitudeChart() {
+      const ctx = this.ctxAttitude;
+      if (!ctx || this.historyTime.length < 2) return;
+
+      const w = ctx.canvas.width;
+      const h = ctx.canvas.height;
+      const cy = h / 2;
+      const degScale = (h / 2) / 16.0; // +/-16 deg full scale
+
+      ctx.clearRect(0, 0, w, h);
+
+      // Grid lines
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+      ctx.lineWidth = 1;
+
+      // 0 deg center line
+      ctx.beginPath();
+      ctx.moveTo(0, cy); ctx.lineTo(w, cy);
+      ctx.stroke();
+
+      // +/- 10 deg reference lines
+      const y10Pos = cy - 10 * degScale;
+      const y10Neg = cy + 10 * degScale;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(0, y10Pos); ctx.lineTo(w, y10Pos);
+      ctx.moveTo(0, y10Neg); ctx.lineTo(w, y10Neg);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      const len = this.historyTime.length;
+      const dx = w / (this.historyCapacity - 1);
+
+      // 1. Draw Vessel Roll (Amber)
+      this.drawSeries(ctx, this.historyVesselRoll, cy, degScale, dx, 'rgba(245, 158, 11, 0.7)', 1.5);
+
+      // 2. Draw Vessel Pitch (Rose)
+      this.drawSeries(ctx, this.historyVesselPitch, cy, degScale, dx, 'rgba(244, 63, 94, 0.6)', 1.2);
+
+      // 3. Draw Platform World Roll (Cyan, stabilized)
+      this.drawSeries(ctx, this.historyPlatRoll, cy, degScale, dx, '#06b6d4', 2.0);
+
+      // 4. Draw Platform World Pitch (Emerald, stabilized)
+      this.drawSeries(ctx, this.historyPlatPitch, cy, degScale, dx, '#10b981', 2.0);
+    }
+
+    /**
+     * Draws Residual Error Chart
+     */
+    drawErrorChart() {
+      const ctx = this.ctxError;
+      if (!ctx || this.historyError.length < 2) return;
+
+      const w = ctx.canvas.width;
+      const h = ctx.canvas.height;
+      const maxErr = 12.0; // deg scale
+      const yScale = (h - 20) / maxErr;
+
+      ctx.clearRect(0, 0, w, h);
+
+      // Threshold line at 2.0° (Safe Drone Touchdown Limit)
+      const yThresh = h - (2.0 * yScale);
+      ctx.strokeStyle = 'rgba(16, 185, 129, 0.5)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(0, yThresh); ctx.lineTo(w, yThresh);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = 'rgba(16, 185, 129, 0.8)';
+      ctx.font = '9px monospace';
+      ctx.fillText('2° SAFE LANDING ZONE', 6, yThresh - 4);
+
+      // Plot Error Series
+      const dx = w / (this.historyCapacity - 1);
+      ctx.strokeStyle = '#38bdf8';
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.15)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+
+      for (let i = 0; i < this.historyError.length; i++) {
+        const x = i * dx;
+        const y = h - (this.historyError[i] * yScale);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      // Close polygon for area fill
+      ctx.lineTo((this.historyError.length - 1) * dx, h);
+      ctx.lineTo(0, h);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    drawSeries(ctx, data, cy, scale, dx, color, lineWidth) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = lineWidth;
+      ctx.beginPath();
+      for (let i = 0; i < data.length; i++) {
+        const x = i * dx;
+        const y = cy - (data[i] * scale);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+
+    /**
+     * Master render telemetry update
+     */
+    update(simEngine) {
+      const v = simEngine.vessel;
+      const p = simEngine.platform;
+
+      // 1. Draw PFD Artificial Horizon Gauges
+      this.drawAttitudeIndicator(this.ctxBase, v.rollDeg, v.pitchDeg, 'VESSEL IMU');
+      this.drawAttitudeIndicator(this.ctxPlat, p.worldRollDeg, p.worldPitchDeg, 'PLATFORM IMU');
+
+      // 2. Append history and draw strip-charts
+      this.pushTelemetry(simEngine.time, simEngine);
+      this.drawAttitudeChart();
+      this.drawErrorChart();
+
+      // 3. Audio update
+      this.updateAudio(simEngine);
+    }
+  }
+
+  return {
+    TelemetryManager
+  };
+});
+
+</script>
+<script>
+/**
+ * NSDS Platform Application Main Controller
+ * Event orchestration, UI bindings, and real-time animation loop.
+ */
+
+(function () {
+  'use strict';
+
+  // Instantiate Subsystems
+  const viewportElem = document.getElementById('viewport-container');
+  const sim = new NSDSSimulation.SimulationEngine();
+  const scene = new NSDSScene.SceneManager(viewportElem);
+  const telemetry = new NSDSTelemetry.TelemetryManager();
+
+  // DOM Elements: Header & Status
+  const statusIndicator = document.getElementById('status-indicator');
+  const statusText = document.getElementById('status-text');
+  const stabilizerToggle = document.getElementById('stabilizer-toggle');
+  const soundToggleBtn = document.getElementById('btn-sound-toggle');
+  const specsModalBtn = document.getElementById('btn-specs-modal');
+  const specsModal = document.getElementById('specs-modal');
+  const closeSpecsBtn = document.getElementById('close-specs-btn');
+
+  // DOM Elements: Tabs & Panels
+  const tabButtons = document.querySelectorAll('.tab-btn');
+  const tabPanels = {
+    stabilize: document.getElementById('tab-panel-stabilize'),
+    manual: document.getElementById('tab-panel-manual'),
+    drone: document.getElementById('tab-panel-drone'),
+    cad: document.getElementById('tab-panel-cad')
+  };
+
+  // DOM Elements: Sliders & Controls
+  const seaStateChips = document.querySelectorAll('.chip[data-sea-state]');
+  const waveRollSlider = document.getElementById('slider-wave-roll');
+  const waveRollVal = document.getElementById('val-wave-roll');
+  const wavePitchSlider = document.getElementById('slider-wave-pitch');
+  const wavePitchVal = document.getElementById('val-wave-pitch');
+  const wavePeriodSlider = document.getElementById('slider-wave-period');
+  const wavePeriodVal = document.getElementById('val-wave-period');
+
+  const manualRollSlider = document.getElementById('slider-manual-roll');
+  const manualRollVal = document.getElementById('val-manual-roll');
+  const manualPitchSlider = document.getElementById('slider-manual-pitch');
+  const manualPitchVal = document.getElementById('val-manual-pitch');
+
+  const explodedSlider = document.getElementById('slider-exploded-view');
+  const explodedVal = document.getElementById('val-exploded-view');
+  const wireframeToggle = document.getElementById('wireframe-toggle');
+
+  // Camera buttons
+  const camButtons = document.querySelectorAll('.cam-btn[data-cam]');
+
+  // Drone Controls
+  const btnDroneDeploy = document.getElementById('btn-drone-deploy');
+  const btnDroneLand = document.getElementById('btn-drone-land');
+  const btnDroneAbort = document.getElementById('btn-drone-abort');
+  const droneStatusBadge = document.getElementById('drone-status-tag');
+  const droneMessage = document.getElementById('drone-status-msg');
+  const droneAltReadout = document.getElementById('drone-alt-val');
+
+  // Telemetry HUD readouts
+  const readoutVesselRoll = document.getElementById('hud-vessel-roll');
+  const readoutVesselPitch = document.getElementById('hud-vessel-pitch');
+  const readoutPlatRoll = document.getElementById('hud-plat-roll');
+  const readoutPlatPitch = document.getElementById('hud-plat-pitch');
+  const readoutCrankPitch = document.getElementById('hud-crank-pitch');
+  const readoutCrankRoll = document.getElementById('hud-crank-roll');
+  const readoutRmsError = document.getElementById('hud-rms-error');
+  const readoutPeakError = document.getElementById('hud-peak-error');
+
+  const btnExportCsv = document.getElementById('btn-export-csv');
+  const btnResetNeutral = document.getElementById('btn-reset-neutral');
+  const toggleSidebarBtn = document.getElementById('btn-toggle-sidebar');
+  const sidebar = document.querySelector('.sidebar');
+
+  // -------------------------------------------------------------
+  // UI Event Handlers
+  // -------------------------------------------------------------
+
+  // Stabilizer Enable / Disable Toggle
+  stabilizerToggle.addEventListener('change', (e) => {
+    sim.stabilizerEnabled = e.target.checked;
+    updateStatusHUD();
+  });
+
+  function updateStatusHUD() {
+    if (sim.stabilizerEnabled) {
+      statusIndicator.querySelector('.status-dot').className = 'status-dot';
+      statusText.textContent = 'STABILIZER ACTIVE (DUAL-IMU CLOSED-LOOP)';
+    } else {
+      statusIndicator.querySelector('.status-dot').className = 'status-dot inactive';
+      statusText.textContent = 'STABILIZER OFF (VESSEL COUPLED)';
+    }
+  }
+
+  // Tabs Switching
+  tabButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      tabButtons.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+
+      const targetTab = btn.getAttribute('data-tab');
+      Object.keys(tabPanels).forEach(k => {
+        if (tabPanels[k]) tabPanels[k].style.display = (k === targetTab) ? 'flex' : 'none';
+      });
+
+      // Update simulation operating mode
+      if (targetTab === 'stabilize') {
+        sim.mode = 'stabilize';
+      } else if (targetTab === 'manual') {
+        sim.mode = 'manual_platform';
+      } else if (targetTab === 'drone') {
+        sim.mode = 'stabilize'; // Drone tests active stabilization
+      } else if (targetTab === 'cad') {
+        sim.mode = 'manual_platform';
+      }
+    });
+  });
+
+  // Sea State Presets
+  seaStateChips.forEach(chip => {
+    chip.addEventListener('click', () => {
+      seaStateChips.forEach(c => c.classList.remove('active'));
+      chip.classList.add('active');
+
+      const preset = chip.getAttribute('data-sea-state');
+      sim.applySeaState(preset);
+
+      // Sync sliders
+      waveRollSlider.value = sim.waveParams.rollAmpDeg;
+      waveRollVal.textContent = sim.waveParams.rollAmpDeg.toFixed(1) + '°';
+      wavePitchSlider.value = sim.waveParams.pitchAmpDeg;
+      wavePitchVal.textContent = sim.waveParams.pitchAmpDeg.toFixed(1) + '°';
+      wavePeriodSlider.value = sim.waveParams.periodSec;
+      wavePeriodVal.textContent = sim.waveParams.periodSec.toFixed(1) + 's';
+    });
+  });
+
+  // Wave Sliders
+  waveRollSlider.addEventListener('input', (e) => {
+    const val = parseFloat(e.target.value);
+    sim.waveParams.rollAmpDeg = val;
+    waveRollVal.textContent = val.toFixed(1) + '°';
+  });
+
+  wavePitchSlider.addEventListener('input', (e) => {
+    const val = parseFloat(e.target.value);
+    sim.waveParams.pitchAmpDeg = val;
+    wavePitchVal.textContent = val.toFixed(1) + '°';
+  });
+
+  wavePeriodSlider.addEventListener('input', (e) => {
+    const val = parseFloat(e.target.value);
+    sim.waveParams.periodSec = val;
+    sim.waveParams.frequencyRad = (2 * Math.PI) / val;
+    wavePeriodVal.textContent = val.toFixed(1) + 's';
+  });
+
+  // Manual Platform Sliders
+  manualRollSlider.addEventListener('input', (e) => {
+    const val = parseFloat(e.target.value);
+    sim.manualPlatform.rollDeg = val;
+    manualRollVal.textContent = val.toFixed(1) + '°';
+  });
+
+  manualPitchSlider.addEventListener('input', (e) => {
+    const val = parseFloat(e.target.value);
+    sim.manualPlatform.pitchDeg = val;
+    manualPitchVal.textContent = val.toFixed(1) + '°';
+  });
+
+  // CAD Inspection Controls
+  explodedSlider.addEventListener('input', (e) => {
+    const val = parseFloat(e.target.value);
+    scene.explodedViewFactor = val / 100;
+    explodedVal.textContent = val + '%';
+  });
+
+  wireframeToggle.addEventListener('change', (e) => {
+    scene.setWireframe(e.target.checked);
+  });
+
+  // Camera Presets
+  camButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      camButtons.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const preset = btn.getAttribute('data-cam');
+      scene.setCameraPreset(preset);
+    });
+  });
+
+  // Drone Mission Actions
+  btnDroneDeploy.addEventListener('click', () => {
+    sim.drone.state = 'HOVER';
+  });
+
+  btnDroneLand.addEventListener('click', () => {
+    sim.drone.state = 'APPROACH';
+  });
+
+  btnDroneAbort.addEventListener('click', () => {
+    sim.drone.state = 'ABORTED';
+  });
+
+  // Reset to Neutral
+  btnResetNeutral.addEventListener('click', () => {
+    sim.resetController();
+    sim.manualPlatform.rollDeg = 0;
+    sim.manualPlatform.pitchDeg = 0;
+    manualRollSlider.value = 0;
+    manualPitchSlider.value = 0;
+    manualRollVal.textContent = '0.0°';
+    manualPitchVal.textContent = '0.0°';
+  });
+
+  // Audio Toggle
+  soundToggleBtn.addEventListener('click', () => {
+    const enabled = telemetry.toggleAudio();
+    soundToggleBtn.style.color = enabled ? '#06b6d4' : '#9ca3af';
+    soundToggleBtn.title = enabled ? 'Sound FX: ON' : 'Sound FX: MUTED';
+  });
+
+  // Specs Modal
+  specsModalBtn.addEventListener('click', () => {
+    specsModal.classList.add('open');
+  });
+
+  closeSpecsBtn.addEventListener('click', () => {
+    specsModal.classList.remove('open');
+  });
+
+  specsModal.addEventListener('click', (e) => {
+    if (e.target === specsModal) specsModal.classList.remove('open');
+  });
+
+  // Toggle Sidebar
+  toggleSidebarBtn.addEventListener('click', () => {
+    sidebar.classList.toggle('collapsed');
+  });
+
+  // Export CSV Data
+  btnExportCsv.addEventListener('click', () => {
+    exportTelemetryCsv();
+  });
+
+  function exportTelemetryCsv() {
+    const headers = ['Time(s)', 'VesselRoll(deg)', 'VesselPitch(deg)', 'PlatformWorldRoll(deg)', 'PlatformWorldPitch(deg)', 'TotalError(deg)'];
+    const rows = [headers.join(',')];
+
+    for (let i = 0; i < telemetry.historyTime.length; i++) {
+      const row = [
+        telemetry.historyTime[i].toFixed(3),
+        telemetry.historyVesselRoll[i].toFixed(2),
+        telemetry.historyVesselPitch[i].toFixed(2),
+        telemetry.historyPlatRoll[i].toFixed(2),
+        telemetry.historyPlatPitch[i].toFixed(2),
+        telemetry.historyError[i].toFixed(2)
+      ];
+      rows.push(row.join(','));
+    }
+
+    const blob = new Blob([rows.join('\n')], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `nsds_stabilization_telemetry_${Date.now()}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  // -------------------------------------------------------------
+  // Master Animation & Simulation Loop (60 FPS)
+  // -------------------------------------------------------------
+  let lastTimestamp = performance.now();
+
+  function animate(timestamp) {
+    requestAnimationFrame(animate);
+
+    const rawDt = (timestamp - lastTimestamp) / 1000;
+    lastTimestamp = timestamp;
+    const dt = Math.min(0.05, Math.max(0.001, rawDt));
+
+    // 1. Step Kinematics & Physics
+    sim.step(dt);
+
+    // 2. Update 3D Visualizer Scene
+    scene.update(sim);
+
+    // 3. Update 2D Avionics Gauges & Strip Charts
+    telemetry.update(sim);
+
+    // 4. Update HUD text values
+    updateHUD();
+  }
+
+  function updateHUD() {
+    const v = sim.vessel;
+    const p = sim.platform;
+    const c = sim.controller;
+    const d = sim.drone;
+
+    readoutVesselRoll.textContent = `${v.rollDeg >= 0 ? '+' : ''}${v.rollDeg.toFixed(1)}°`;
+    readoutVesselPitch.textContent = `${v.pitchDeg >= 0 ? '+' : ''}${v.pitchDeg.toFixed(1)}°`;
+
+    readoutPlatRoll.textContent = `${p.worldRollDeg >= 0 ? '+' : ''}${p.worldRollDeg.toFixed(1)}°`;
+    readoutPlatPitch.textContent = `${p.worldPitchDeg >= 0 ? '+' : ''}${p.worldPitchDeg.toFixed(1)}°`;
+
+    readoutCrankPitch.textContent = `${c.actualCrankPitchDeg >= 0 ? '+' : ''}${c.actualCrankPitchDeg.toFixed(1)}°`;
+    readoutCrankRoll.textContent = `${c.actualCrankRollDeg >= 0 ? '+' : ''}${c.actualCrankRollDeg.toFixed(1)}°`;
+
+    readoutRmsError.textContent = `${p.rmsErrorDeg.toFixed(2)}°`;
+    readoutPeakError.textContent = `${sim.metrics.peakError.toFixed(1)}°`;
+
+    // Drone HUD update
+    if (droneStatusBadge && d) {
+      droneStatusBadge.textContent = d.state;
+      droneStatusBadge.className = 'drone-status-tag tag-' + d.state.toLowerCase();
+      droneMessage.textContent = d.statusMessage;
+      droneAltReadout.textContent = `${(d.altitudeAbovePad * 100).toFixed(0)} cm`;
+    }
+  }
+
+  // Start simulation loop
+  requestAnimationFrame(animate);
+
+})();
+
+</script>
+
+</body>
+</html>

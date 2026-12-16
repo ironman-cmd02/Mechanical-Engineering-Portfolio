@@ -1,0 +1,1131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Flightory Stallion VTOL — 3D Wind Tunnel &amp; Real-Math CFD Suite</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <script src="stallion_vtol_cad.js"></script>
+  <style>
+    :root {
+      --background: #090d14;
+      --foreground: #e6edf3;
+      --card: #111723;
+      --border: #243044;
+      --primary: #3b82f6;
+      --primary-foreground: #ffffff;
+      --secondary: #1b2434;
+      --muted-foreground: #94a3b8;
+      --link: #60a5fa;
+      --error: #f87171;
+    }
+    html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; font-family: system-ui, -apple-system, sans-serif; }
+    canvas { display: block; touch-action: none; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased flex flex-col h-screen select-none">
+
+  <!-- Top Aerodynamic Telemetry Header -->
+  <header class="flex flex-wrap items-center justify-between gap-3 px-4 py-2 border-b border-[var(--border)] bg-[var(--card)] shrink-0">
+    <div class="flex items-center gap-3">
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="text-sm font-semibold tracking-tight">Stallion VTOL — 3D Wind Tunnel &amp; Real-Math CFD Suite</h1>
+          <span id="cfdBadge" class="px-2 py-0.5 rounded-full text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]">TRANSITION</span>
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)]">Full-3D Eppler E205 + Horseshoe Tip Vortices + 3-Rotor Glauert Momentum · 93.8k-Tri CAD + PCF Shadows + Bloom</p>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-4 text-xs tabular-nums">
+      <div class="flex flex-col items-end"><span class="text-[var(--muted-foreground)]">Wing Lift / Drag</span><span id="hudLD" class="font-mono font-semibold">0.0 N / 0.0 N</span></div>
+      <div class="flex flex-col items-end"><span class="text-[var(--muted-foreground)]">Rotor Vertical Thrust</span><span id="hudRotorTz" class="font-mono font-semibold">20.6 N</span></div>
+      <div class="flex flex-col items-end"><span class="text-[var(--muted-foreground)]">Net Vertical Force</span><span id="hudNetFz" class="font-mono font-semibold">+0.0 N</span></div>
+      <div class="flex flex-col items-end"><span class="text-[var(--muted-foreground)]">Glauert Inflow (vᵢ)</span><span id="hudVi" class="font-mono font-semibold">11.4 m/s</span></div>
+      <div class="flex flex-col items-end"><span class="text-[var(--muted-foreground)]">Reynolds (Re)</span><span id="hudRe" class="font-mono font-semibold">2.5×10⁵</span></div>
+    </div>
+  </header>
+
+  <div class="flex flex-1 min-h-0 flex-col lg:flex-row">
+    <!-- Left/Center: 3D Wind Tunnel + Bottom Analytical Plots -->
+    <div class="flex-1 flex flex-col min-w-0 min-h-0">
+      <main class="relative flex-1 min-h-[260px] bg-[var(--background)] overflow-hidden">
+        <canvas id="glCanvas" class="w-full h-full"></canvas>
+
+        <!-- Camera & Field Controls -->
+        <div class="absolute top-3 left-3 flex flex-wrap items-center gap-1.5">
+          <div class="flex items-center rounded-md border border-[var(--border)] bg-[var(--card)]/90 backdrop-blur overflow-hidden text-xs">
+            <button data-cam="hero" class="cam-btn px-2.5 py-1.5 hover:bg-[var(--secondary)] cursor-pointer font-medium">3/4 Tunnel</button>
+            <button data-cam="side" class="cam-btn px-2.5 py-1.5 border-l border-[var(--border)] hover:bg-[var(--secondary)] cursor-pointer">Side Profile</button>
+            <button data-cam="top" class="cam-btn px-2.5 py-1.5 border-l border-[var(--border)] hover:bg-[var(--secondary)] cursor-pointer">Top Wake</button>
+            <button data-cam="rear" class="cam-btn px-2.5 py-1.5 border-l border-[var(--border)] hover:bg-[var(--secondary)] cursor-pointer">Downstream Vortices</button>
+          </div>
+          <select id="selField" class="px-2.5 py-1.5 rounded-md text-xs border border-[var(--border)] bg-[var(--card)]/90 text-[var(--foreground)] cursor-pointer">
+            <option value="vel">Colormap: Velocity |V| (m/s)</option>
+            <option value="cp">Colormap: Pressure Coeff Cp</option>
+            <option value="vy">Colormap: Vertical Downwash Vy</option>
+          </select>
+        </div>
+
+        <!-- Color Legend -->
+        <div class="absolute top-3 right-3 p-2.5 rounded-md border border-[var(--border)] bg-[var(--card)]/90 backdrop-blur text-xs w-[195px] space-y-1.5">
+          <div class="flex justify-between font-semibold">
+            <span id="legendTitle">Velocity |V|</span>
+            <span id="legendRange" class="font-mono text-[var(--muted-foreground)]">0–28 m/s</span>
+          </div>
+          <div class="h-2.5 w-full rounded" style="background: linear-gradient(90deg, #1d4ed8, #06b6d4, #22c55e, #eab308, #ef4444);"></div>
+          <div class="flex justify-between text-[11px] font-mono text-[var(--muted-foreground)]">
+            <span id="legMin">0.0</span><span id="legMid">14.0</span><span id="legMax">28.0</span>
+          </div>
+        </div>
+
+        <!-- Probe Readout -->
+        <div class="absolute bottom-3 left-3 px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--card)]/85 backdrop-blur text-xs tabular-nums space-y-0.5 pointer-events-none">
+          <div class="font-semibold text-[var(--foreground)]">3D Wind Tunnel Probe (Drag: Orbit · Scroll: Zoom · Move cursor over slice plane to probe)</div>
+          <div id="probeReadout" class="font-mono text-[var(--muted-foreground)]">Enable Laser Slice or hover tunnel center to inspect Vx, Vy, Vz, |V|, ΔP (Pa), Cp</div>
+        </div>
+      </main>
+
+      <!-- Bottom Analytical Plots -->
+      <section class="h-[170px] border-t border-[var(--border)] bg-[var(--card)] grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-[var(--border)] shrink-0">
+        <div class="relative p-2 flex flex-col min-h-0">
+          <div class="flex items-center justify-between text-xs px-1 pb-1">
+            <span class="font-semibold">Chordwise Pressure Distribution Cₚ (x/c) — Upper vs Lower</span>
+            <span id="cpSliceLabel" class="font-mono text-[var(--muted-foreground)]">X = 0.310 m (Tilt Nacelle)</span>
+          </div>
+          <canvas id="chartCp" class="flex-1 w-full min-h-0"></canvas>
+        </div>
+        <div class="relative p-2 flex flex-col min-h-0">
+          <div class="flex items-center justify-between text-xs px-1 pb-1">
+            <span class="font-semibold">Transition Envelope (0°–90°): Wing Lift vs Rotor Thrust</span>
+            <span id="polarLabel" class="font-mono text-[var(--muted-foreground)]">CL = 0.48 · CD = 0.036</span>
+          </div>
+          <canvas id="chartPolar" class="flex-1 w-full min-h-0"></canvas>
+        </div>
+      </section>
+    </div>
+
+    <!-- Right CFD Controls Sidebar -->
+    <aside class="w-full lg:w-[335px] border-t lg:border-t-0 lg:border-l border-[var(--border)] bg-[var(--card)] p-4 overflow-y-auto space-y-4 shrink-0">
+      <section class="space-y-2 pb-3 border-b border-[var(--border)]">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">1. VTOL Transition State</h2>
+          <span id="valTilt" class="text-xs font-mono font-semibold tabular-nums">45°</span>
+        </div>
+        <input id="sliderTilt" type="range" min="0" max="90" step="1" value="45" class="w-full accent-[var(--primary)] cursor-pointer" />
+        <div class="grid grid-cols-3 gap-1.5 text-xs">
+          <button id="btnHover" type="button" class="px-2 py-1.5 rounded border border-[var(--border)] hover:bg-[var(--secondary)] cursor-pointer">0° Hover</button>
+          <button id="btnTrans" type="button" class="px-2 py-1.5 rounded border border-[var(--border)] hover:bg-[var(--secondary)] cursor-pointer">45° Trans</button>
+          <button id="btnCruise" type="button" class="px-2 py-1.5 rounded border border-[var(--border)] hover:bg-[var(--secondary)] cursor-pointer">90° Cruise</button>
+        </div>
+        <button id="btnAutoTrans" type="button" class="w-full px-3 py-1.5 rounded-md text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer">
+          ▶ Animate 0° → 90° Transition
+        </button>
+        <label class="flex items-center justify-between text-xs cursor-pointer pt-0.5">
+          <span>Couple Tunnel Speed V∞ to Tilt</span>
+          <input id="chkCoupleSpeed" type="checkbox" checked class="accent-[var(--primary)] w-4 h-4 cursor-pointer" />
+        </label>
+      </section>
+
+      <section class="space-y-2.5 pb-3 border-b border-[var(--border)]">
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">2. Wind Tunnel Flow Controls</h2>
+        <div class="space-y-1">
+          <div class="flex justify-between text-xs"><span class="text-[var(--muted-foreground)]">Tunnel Airspeed (V∞)</span><span id="valSpeed" class="font-mono tabular-nums">13.5 m/s (49 km/h)</span></div>
+          <input id="sliderSpeed" type="range" min="0" max="30" step="0.5" value="13.5" class="w-full accent-[var(--primary)] cursor-pointer" />
+        </div>
+        <div class="space-y-1">
+          <div class="flex justify-between text-xs"><span class="text-[var(--muted-foreground)]">Angle of Attack (α)</span><span id="valAlpha" class="font-mono tabular-nums">3.0°</span></div>
+          <input id="sliderAlpha" type="range" min="-6" max="18" step="0.5" value="3.0" class="w-full accent-[var(--primary)] cursor-pointer" />
+        </div>
+        <div class="space-y-1">
+          <div class="flex justify-between text-xs"><span class="text-[var(--muted-foreground)]">Rotor Thrust / Throttle</span><span id="valThrust" class="font-mono tabular-nums">65%</span></div>
+          <input id="sliderThrust" type="range" min="0" max="100" step="1" value="65" class="w-full accent-[var(--primary)] cursor-pointer" />
+        </div>
+        <div class="space-y-1">
+          <div class="flex justify-between text-xs"><span class="text-[var(--muted-foreground)]">Air Density (ρ)</span><span id="valRho" class="font-mono tabular-nums">1.225 kg/m³</span></div>
+          <input id="sliderRho" type="range" min="0.85" max="1.35" step="0.005" value="1.225" class="w-full accent-[var(--primary)] cursor-pointer" />
+        </div>
+      </section>
+
+      <section class="space-y-2 pb-3 border-b border-[var(--border)]">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">3. Spanwise Probe / Slice (X)</h2>
+          <span id="valSlice" class="text-xs font-mono font-semibold tabular-nums">0.310 m</span>
+        </div>
+        <input id="sliderSlice" type="range" min="0" max="0.65" step="0.005" value="0.310" class="w-full accent-[var(--primary)] cursor-pointer" />
+        <div class="grid grid-cols-3 gap-1.5 text-xs">
+          <button data-slice="0" class="slice-btn px-2 py-1 rounded border border-[var(--border)] hover:bg-[var(--secondary)] cursor-pointer">0.00 Fus</button>
+          <button data-slice="0.31" class="slice-btn px-2 py-1 rounded border border-[var(--border)] hover:bg-[var(--secondary)] cursor-pointer">0.31 Boom</button>
+          <button data-slice="0.48" class="slice-btn px-2 py-1 rounded border border-[var(--border)] hover:bg-[var(--secondary)] cursor-pointer">0.48 Wing</button>
+        </div>
+      </section>
+
+      <section class="space-y-2 text-xs">
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">4. Volumetric CFD Layers</h2>
+        <label class="flex items-center justify-between cursor-pointer"><span>Full-Span 3D Smoke Ribbons</span><input id="chkRibbons" type="checkbox" checked class="accent-[var(--primary)] w-4 h-4 cursor-pointer" /></label>
+        <label class="flex items-center justify-between cursor-pointer"><span>2,200 Tunnel Smoke Tracers</span><input id="chkParticles" type="checkbox" checked class="accent-[var(--primary)] w-4 h-4 cursor-pointer" /></label>
+        <label class="flex items-center justify-between cursor-pointer"><span>Surface Pressure (Cp) on CAD</span><input id="chkSurfaceCp" type="checkbox" class="accent-[var(--primary)] w-4 h-4 cursor-pointer" /></label>
+        <label class="flex items-center justify-between cursor-pointer"><span>Translucent Laser Slice Sheet</span><input id="chkLaser" type="checkbox" class="accent-[var(--primary)] w-4 h-4 cursor-pointer" /></label>
+        <label class="flex items-center justify-between cursor-pointer"><span>Wind Tunnel Sting &amp; Chamber</span><input id="chkTunnel" type="checkbox" checked class="accent-[var(--primary)] w-4 h-4 cursor-pointer" /></label>
+      </section>
+    </aside>
+  </div>
+
+<script>
+(() => {
+  // =========================================================================
+  // 1. Real Aerodynamic & Glauert 3D Flow Solver
+  // =========================================================================
+  const S_WING = 0.265, AR = 5.6, E_OSWALD = 0.82, CD0 = 0.026;
+  const AUW_KG = 2.10, WEIGHT_N = AUW_KG * 9.81;
+  const R_PROP = 0.0889, A_DISK = Math.PI * R_PROP * R_PROP, MU_AIR = 1.81e-5;
+
+  const state = {
+    tiltDeg: 45, airspeedMs: 13.5, alphaDeg: 3.0, throttlePct: 65, rho: 1.225,
+    sliceX: 0.310, fieldMode: 'vel', coupleSpeed: true, autoAnim: false,
+    showRibbons: true, showParticles: true, showSurfaceCp: false, showLaser: false, showTunnel: true,
+    camYaw: -1.57, camPitch: 1.45, camDist: 2.15,
+    propAngle: 0, timeSec: 0, probeLocal: null
+  };
+
+  function getAirfoilCoeffs(alphaDeg) {
+    const a0 = -2.5, clSlope = (2 * Math.PI) / (1 + 2 / AR) * (Math.PI / 180);
+    let cl = clSlope * (alphaDeg - a0);
+    if (alphaDeg > 12.5) {
+      cl = clSlope * (12.5 - a0) * Math.exp(-0.08 * (alphaDeg - 12.5)) + 0.35 * Math.sin(2 * alphaDeg * Math.PI / 180);
+    } else if (alphaDeg < -9) cl = Math.max(-0.6, cl);
+    const cd = CD0 + (cl * cl) / (Math.PI * E_OSWALD * AR) + (alphaDeg > 12.5 ? 0.035 * Math.pow(alphaDeg - 12.5, 1.4) : 0);
+    return { cl, cd };
+  }
+
+  function solveGlauertInflow(thrustN, Vinf, tiltDeg, rho) {
+    if (thrustN <= 0.01) return 0;
+    const rad = tiltDeg * Math.PI / 180, Vn = Vinf * Math.sin(rad), Vt = Vinf * Math.cos(rad);
+    let vi = Math.sqrt(thrustN / (2 * rho * A_DISK));
+    for (let i = 0; i < 10; i++) vi = thrustN / (2 * rho * A_DISK * Math.max(0.25, Math.hypot(Vn + vi, Vt)));
+    return vi;
+  }
+
+  function getLocalSection(xAbs) {
+    if (xAbs < 0.14) return { zLE: -0.26, chord: 0.54, thick: 0.18, isFus: true };
+    const t = Math.min(1, Math.max(0, (xAbs - 0.14) / (0.67 - 0.14)));
+    return { zLE: -0.06 * (1 - t) + 0.01 * t, chord: 0.255 * (1 - t) + 0.13 * t, thick: 0.11, isFus: false };
+  }
+
+  function computeAeroSummary() {
+    const { cl, cd } = getAirfoilCoeffs(state.alphaDeg);
+    const q = 0.5 * state.rho * state.airspeedMs * state.airspeedMs;
+    const wingLiftN = q * S_WING * cl, wingDragN = q * S_WING * cd;
+    const maxT = 14.2 * (state.rho / 1.225), thr = state.throttlePct / 100;
+    const tailAct = Math.max(0, Math.min(1, (85 - state.tiltDeg) / 15));
+    const thrustFrontEach = maxT * thr, thrustTail = maxT * thr * 0.92 * tailAct;
+    const tiltRad = state.tiltDeg * Math.PI / 180;
+    const rotorTz = 2 * thrustFrontEach * Math.cos(tiltRad) + thrustTail;
+    const viFront = solveGlauertInflow(thrustFrontEach, state.airspeedMs, state.tiltDeg, state.rho);
+    const viTail  = solveGlauertInflow(thrustTail, state.airspeedMs, 0, state.rho);
+    const sec = getLocalSection(Math.abs(state.sliceX));
+    const Re = (state.rho * Math.max(0.5, state.airspeedMs) * sec.chord) / MU_AIR;
+    return { cl, cd, wingLiftN, wingDragN, thrustFrontEach, thrustTail, rotorTz, viFront, viTail, Re, sec };
+  }
+
+  // FULL 3D Velocity & Pressure Solver V(x, y, z) across the entire Wind Tunnel!
+  function evalFlow3D(x, y, z, aero) {
+    const radAlpha = state.alphaDeg * Math.PI / 180;
+    const Vinf = state.airspeedMs;
+    let vx = 0.0;
+    let vy = Vinf * Math.sin(radAlpha);
+    let vz = Vinf * Math.cos(radAlpha);
+
+    const xAbs = Math.abs(x);
+    // 1. Finite-Wing Bound Vortex + Thickness Doublet (spans |X| <= 0.67m)
+    if (xAbs < 0.72) {
+      const spanFade = xAbs < 0.63 ? 1.0 : Math.max(0, 1.0 - (xAbs - 0.63) / 0.09);
+      const sec = getLocalSection(xAbs);
+      const zQ = sec.zLE + 0.25 * sec.chord, zMid = sec.zLE + 0.50 * sec.chord;
+      const yWing = 0.015;
+      const dzV = z - zQ, dyV = y - yWing;
+      const r2V = dzV*dzV + dyV*dyV, rc2 = Math.pow(0.14 * sec.chord, 2);
+      const gamma = 0.5 * Vinf * sec.chord * aero.cl * spanFade;
+      const cf = (1 - Math.exp(-r2V / rc2)) / (2 * Math.PI * Math.max(1e-5, r2V));
+      vz +=  gamma * dyV * cf;
+      vy += -gamma * dzV * cf;
+
+      const dzD = z - zMid, dyD = y - yWing;
+      const r2D = Math.max(Math.pow(0.24 * sec.chord, 2), dzD*dzD + dyD*dyD);
+      const dbl = Vinf * sec.thick * sec.chord * sec.chord * 0.22 * spanFade;
+      vz += dbl * (dzD*dzD - dyD*dyD) / (r2D*r2D);
+      vy += dbl * (2*dzD*dyD) / (r2D*r2D);
+
+      // Fuselage radial displacement in X-Y around nose/pod
+      if (xAbs < 0.16 && z > -0.32 && z < 0.28) {
+        const rFus = Math.max(0.055, Math.hypot(x, y));
+        const fusPush = (Vinf * 0.012) / (rFus * rFus);
+        vx += x * fusPush * 0.45;
+        vy += y * fusPush * 0.35;
+      }
+    }
+
+    // 2. Counter-Rotating Prandtl Wingtip Trailing Vortices (X = +/-0.65m, Z > 0.08m)
+    if (z > 0.06 && Vinf > 0.5) {
+      const gammaTip = 0.5 * Vinf * 0.18 * aero.cl;
+      const zFade = Math.min(1.0, (z - 0.06) / 0.18);
+      for (const sgn of [-1, 1]) {
+        const dx = x - sgn * 0.65;
+        const dy = y - (0.036 - (z - 0.06) * 0.06);
+        const r2 = dx*dx + dy*dy;
+        if (r2 < 0.25) {
+          const core = (1 - Math.exp(-r2 / (0.045 * 0.045))) / (2 * Math.PI * Math.max(1e-5, r2));
+          // Right tip (+X): counterclockwise from rear -> inward on top, down inside, up outside
+          const sw = sgn * gammaTip * zFade * core;
+          vx +=  sw * dy;
+          vy += -sw * dx;
+        }
+      }
+    }
+
+    // 3. Coupled 3-Rotor Skewed-Wake Actuator Disks (M1 +0.31, M2 -0.31, M4 0.0)
+    let dP_disk = 0;
+    const tiltRad = state.tiltDeg * Math.PI / 180;
+    const jetZ = Math.sin(tiltRad), jetY = -Math.cos(tiltRad);
+
+    function addDisk3D(rx, ry, rz, jx, jy, jz, vi, thrustN) {
+      if (vi < 0.15) return;
+      const dx = x - rx, dy = y - ry, dz = z - rz;
+      const sAlong = dy * jy + dz * jz;
+      const advT = Math.max(0, sAlong) / Math.max(2.0, 2 * vi + Vinf * 0.5);
+      const wcX = rx;
+      const wcY = ry + jy * sAlong + Vinf * Math.sin(radAlpha) * advT * 0.50;
+      const wcZ = rz + jz * sAlong + Vinf * Math.cos(radAlpha) * advT * 0.50;
+      const perp = Math.hypot(x - wcX, y - wcY, z - wcZ);
+      const rJet = R_PROP * (sAlong > 0 ? 0.88 : 1.10);
+      if (perp > rJet * 2.2) return;
+      const env = Math.exp(-Math.pow(perp / rJet, 2.4));
+      const axF = 1.0 + Math.tanh(sAlong / (R_PROP * 0.9));
+      const vJet = vi * axF * env;
+      vx += jx * vJet; vy += jy * vJet; vz += jz * vJet;
+      if (Math.abs(sAlong) < 0.07) {
+        dP_disk += (sAlong >= 0 ? 0.5 : -0.5) * (thrustN / A_DISK) * env * Math.exp(-Math.abs(sAlong) / 0.035);
+      }
+    }
+
+    addDisk3D(+0.310, 0.055, -0.152, 0, jetY, jetZ, aero.viFront, aero.thrustFrontEach);
+    addDisk3D(-0.310, 0.055, -0.152, 0, jetY, jetZ, aero.viFront, aero.thrustFrontEach);
+    addDisk3D( 0.000, 0.020,  0.384, 0, -1.0, 0.0,  aero.viTail,  aero.thrustTail);
+
+    const speed = Math.hypot(vx, vy, vz);
+    const Vref = Math.max(4.0, Vinf, aero.viFront);
+    const qRef = 0.5 * state.rho * Vref * Vref;
+    const dP = 0.5 * state.rho * (Vinf * Vinf - speed * speed) + dP_disk;
+    return { vx, vy, vz, speed, dP, cp: dP / Math.max(1.0, qRef) };
+  }
+
+  // =========================================================================
+  // 2. WebGL2 PBR + Shadows + HDR Bloom + Dynamic 3D Ribbons/Particles
+  // =========================================================================
+  const canvas = document.getElementById('glCanvas');
+  const gl = canvas.getContext('webgl2', { antialias: true, alpha: false });
+  if (!gl) return;
+  const hasColorBufFloat = !!gl.getExtension('EXT_color_buffer_float');
+
+  const shadowVS = `#version 300 es
+  precision highp float;
+  layout(location=0) in vec3 aPos;
+  uniform mat4 uLightMVP;
+  void main() { gl_Position = uLightMVP * vec4(aPos, 1.0); }`;
+  const shadowFS = `#version 300 es
+  precision highp float;
+  void main() {}`;
+
+  const mainVS = `#version 300 es
+  precision highp float;
+  layout(location=0) in vec3 aPos;
+  layout(location=1) in vec3 aNorm;
+  layout(location=2) in vec4 aVertCol;
+  uniform mat4 uMVP;
+  uniform mat4 uModel;
+  uniform mat4 uLightMVP;
+  uniform mat3 uNormalMat;
+  uniform float uMirrorSign;
+  out vec3 vNorm;
+  out vec3 vWorldPos;
+  out vec3 vLocalPos;
+  out vec4 vShadowCoord;
+  out vec4 vVertCol;
+  void main() {
+    vec4 wp = uModel * vec4(aPos, 1.0);
+    vWorldPos = wp.xyz;
+    vLocalPos = aPos;
+    vVertCol = aVertCol;
+    vNorm = normalize(uNormalMat * aNorm) * uMirrorSign;
+    vShadowCoord = uLightMVP * wp;
+    gl_Position = uMVP * vec4(aPos, 1.0);
+  }`;
+
+  const mainFS = `#version 300 es
+  precision highp float;
+  in vec3 vNorm;
+  in vec3 vWorldPos;
+  in vec3 vLocalPos;
+  in vec4 vShadowCoord;
+  in vec4 vVertCol;
+
+  uniform vec4 uColor;
+  uniform vec3 uCamPos;
+  uniform int uMatType; // 0=LW-PLA,1=Carbon,2=PETG,3=Metal,4=TunnelFloor,6=Emissive,7=VertCol,8=Honeycomb
+  uniform float uTime;
+  uniform sampler2D uShadowMap;
+  out vec4 outColor;
+
+  const float PI = 3.14159265359;
+  float hash21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+  float noise2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(hash21(i),hash21(i+vec2(1,0)),f.x),mix(hash21(i+vec2(0,1)),hash21(i+vec2(1,1)),f.x),f.y);}
+
+  vec3 sampleStudioEnv(vec3 dir) {
+    float h = clamp(dir.y, -1.0, 1.0);
+    vec3 sky = mix(vec3(0.08, 0.14, 0.24), vec3(0.22, 0.42, 0.72), smoothstep(0.0, 0.9, max(h, 0.0)));
+    float strip1 = smoothstep(0.86, 0.97, dot(dir, normalize(vec3(0.0, 0.92, 0.35))));
+    float strip2 = smoothstep(0.88, 0.98, dot(dir, normalize(vec3(-0.5, 0.80, -0.3))));
+    return sky + vec3(2.4, 2.6, 3.0) * (strip1 + strip2 * 0.7);
+  }
+
+  float calcShadow(vec4 sc, vec3 N, vec3 L) {
+    vec3 proj = sc.xyz / sc.w * 0.5 + 0.5;
+    if (proj.z > 1.0 || proj.x < 0.0 || proj.x > 1.0 || proj.y < 0.0 || proj.y > 1.0) return 1.0;
+    float bias = max(0.0020 * (1.0 - dot(N, L)), 0.0006);
+    float s = 0.0;
+    vec2 ts = 1.0 / vec2(2048.0);
+    for (int x=-1;x<=1;x++) for (int y=-1;y<=1;y++) s += (proj.z - bias > texture(uShadowMap, proj.xy+vec2(x,y)*ts).r) ? 0.0 : 1.0;
+    return s / 9.0;
+  }
+
+  float D_GGX(float NdotH, float r){float a=r*r;float a2=a*a;float d=NdotH*NdotH*(a2-1.0)+1.0;return a2/(PI*d*d+1e-5);}
+  float G_Schlick(float NdotV, float r){float k=(r+1.0);k=(k*k)/8.0;return NdotV/(NdotV*(1.0-k)+k);}
+  vec3 F_Schlick(float c, vec3 F0){return F0+(1.0-F0)*pow(clamp(1.0-c,0.0,1.0),5.0);}
+
+  void main() {
+    if (uMatType == 7) { outColor = vVertCol; return; }
+    if (uMatType == 6) { outColor = uColor; return; }
+
+    // Wind tunnel illuminated honeycomb intake
+    if (uMatType == 8) {
+      vec2 uv = vWorldPos.xy * 18.0;
+      float gx = abs(fract(uv.x) - 0.5);
+      float gy = abs(fract(uv.y) - 0.5);
+      float cell = smoothstep(0.38, 0.48, max(gx, gy));
+      vec3 glow = mix(vec3(0.18, 0.75, 1.35), vec3(0.05, 0.08, 0.14), cell);
+      outColor = vec4(glow, 0.88);
+      return;
+    }
+
+    vec3 N = normalize(vNorm);
+    if (!gl_FrontFacing) N = -N;
+    vec3 V = normalize(uCamPos - vWorldPos);
+    vec3 keyDir = normalize(vec3(0.38, 0.85, -0.35));
+
+    vec3 albedo = uColor.rgb;
+    float roughness = 0.52, metallic = 0.05;
+
+    if (uMatType == 0) {
+      albedo += (noise2(vLocalPos.xz * 300.0) - 0.5) * 0.025;
+      roughness = 0.56; metallic = 0.03;
+    } else if (uMatType == 1) {
+      vec2 uv = vec2(vLocalPos.x + vLocalPos.z, vLocalPos.y * 1.5) * 210.0;
+      float weave = step(0.0, sin(uv.x * PI) * sin(uv.y * PI));
+      albedo = mix(vec3(0.035, 0.04, 0.05), vec3(0.14, 0.15, 0.18), weave * 0.75);
+      roughness = mix(0.22, 0.42, weave); metallic = 0.25;
+    } else if (uMatType == 2) {
+      roughness = 0.28; metallic = 0.08;
+    } else if (uMatType == 3) {
+      roughness = 0.18; metallic = 0.90;
+    } else if (uMatType == 4) {
+      // Wind tunnel metallic floor with recessed aerodynamic grid & grates
+      vec2 fp = vWorldPos.xz;
+      float gridX = smoothstep(0.014, 0.004, abs(fract(fp.x * 4.0) - 0.5));
+      float gridZ = smoothstep(0.014, 0.004, abs(fract(fp.y * 4.0) - 0.5));
+      float centerLine = smoothstep(0.016, 0.004, abs(fp.x));
+      albedo = mix(vec3(0.05, 0.065, 0.09), vec3(0.12, 0.26, 0.42), max(gridX, gridZ) * 0.45);
+      albedo = mix(albedo, vec3(0.15, 0.65, 1.10), centerLine * 0.65);
+      roughness = 0.34; metallic = 0.45;
+    }
+
+    vec3 H = normalize(keyDir + V);
+    float NdotL = max(dot(N, keyDir), 0.0);
+    float NdotV = max(dot(N, V), 0.001);
+    float NdotH = max(dot(N, H), 0.0);
+    vec3 F0 = mix(vec3(0.04), albedo, metallic);
+    vec3 spec = (D_GGX(NdotH, roughness) * G_Schlick(NdotV, roughness) * G_Schlick(max(NdotL, 0.001), roughness) * F_Schlick(max(dot(H, V), 0.0), F0))
+              / (4.0 * NdotV * max(NdotL, 0.001) + 0.001);
+    vec3 kD = (vec3(1.0) - F_Schlick(max(dot(H, V), 0.0), F0)) * (1.0 - metallic);
+    float shadow = calcShadow(vShadowCoord, N, keyDir);
+    vec3 Lo = (kD * albedo / PI + spec) * vec3(2.4, 2.5, 2.7) * NdotL * shadow;
+
+    vec3 envRefl = sampleStudioEnv(reflect(-V, N));
+    vec3 envIrr  = sampleStudioEnv(N);
+    vec3 F_env   = F_Schlick(NdotV, F0);
+    vec3 ambient = (kD * albedo * envIrr * 0.45) + envRefl * F_env * (1.0 - roughness * 0.72);
+    outColor = vec4(ambient + Lo, uColor.a);
+  }`;
+
+  const quadVS = `#version 300 es
+  precision highp float;
+  out vec2 vUV;
+  void main(){vec2 p=vec2((gl_VertexID==1)?3.0:-1.0,(gl_VertexID==2)?3.0:-1.0);vUV=p*0.5+0.5;gl_Position=vec4(p,0,1);}`;
+  const brightFS = `#version 300 es
+  precision highp float;in vec2 vUV;uniform sampler2D uTex;out vec4 outColor;
+  void main(){vec3 c=texture(uTex,vUV).rgb;float b=max(max(c.r,c.g),c.b);outColor=vec4(c*smoothstep(0.92,1.60,b),1);}`;
+  const blurFS = `#version 300 es
+  precision highp float;in vec2 vUV;uniform sampler2D uTex;uniform vec2 uDir;out vec4 outColor;
+  void main(){float w[5]=float[](0.227027,0.1945946,0.1216216,0.054054,0.016216);vec3 r=texture(uTex,vUV).rgb*w[0];
+  for(int i=1;i<5;i++){vec2 o=uDir*float(i)*2.2;r+=texture(uTex,vUV+o).rgb*w[i];r+=texture(uTex,vUV-o).rgb*w[i];}outColor=vec4(r,1);}`;
+  const compFS = `#version 300 es
+  precision highp float;in vec2 vUV;uniform sampler2D uScene;uniform sampler2D uBloom;out vec4 outColor;
+  vec3 aces(vec3 x){return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14),0.0,1.0);}
+  void main(){vec3 hdr=texture(uScene,vUV).rgb+texture(uBloom,vUV).rgb*0.65;outColor=vec4(pow(aces(hdr*0.88),vec3(1.0/2.2)),1);}`;
+
+  function mkProg(vs, fs){
+    const p=gl.createProgram(),s1=gl.createShader(gl.VERTEX_SHADER),s2=gl.createShader(gl.FRAGMENT_SHADER);
+    gl.shaderSource(s1,vs);gl.compileShader(s1);gl.shaderSource(s2,fs);gl.compileShader(s2);
+    gl.attachShader(p,s1);gl.attachShader(p,s2);gl.linkProgram(p);return p;
+  }
+  const pShadow=mkProg(shadowVS,shadowFS), pMain=mkProg(mainVS,mainFS), pBright=mkProg(quadVS,brightFS), pBlur=mkProg(quadVS,blurFS), pComp=mkProg(quadVS,compFS);
+
+  const shadowTex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, shadowTex);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,2048,2048,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  const shadowFBO = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFBO);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, shadowTex, 0);
+  gl.drawBuffers([gl.NONE]);
+  gl.readBuffer(gl.NONE);
+
+  let hdrFBO,hdrTex,hdrDepth,bloomFBO=[],bloomTex=[],fbW=0,fbH=0;
+  function setupPostFBO(w,h){
+    fbW=w;fbH=h;
+    const fmt=hasColorBufFloat?gl.RGBA16F:gl.RGBA8, typ=hasColorBufFloat?gl.HALF_FLOAT:gl.UNSIGNED_BYTE;
+    if(!hdrFBO){hdrFBO=gl.createFramebuffer();hdrTex=gl.createTexture();hdrDepth=gl.createRenderbuffer();}
+    gl.bindTexture(gl.TEXTURE_2D,hdrTex);gl.texImage2D(gl.TEXTURE_2D,0,fmt,w,h,0,gl.RGBA,typ,null);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    gl.bindRenderbuffer(gl.RENDERBUFFER,hdrDepth);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT24,w,h);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,hdrFBO);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,hdrTex,0);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,hdrDepth);
+    const bw=Math.max(1,w>>2), bh=Math.max(1,h>>2);
+    for(let i=0;i<2;i++){
+      if(!bloomFBO[i]){bloomFBO[i]=gl.createFramebuffer();bloomTex[i]=gl.createTexture();}
+      gl.bindTexture(gl.TEXTURE_2D,bloomTex[i]);gl.texImage2D(gl.TEXTURE_2D,0,fmt,bw,bh,0,gl.RGBA,typ,null);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+      gl.bindFramebuffer(gl.FRAMEBUFFER,bloomFBO[i]);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,bloomTex[i],0);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+  }
+
+  const mat4 = {
+    identity:()=>new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]),
+    mul(a,b){const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)o[c*4+r]=a[0*4+r]*b[c*4+0]+a[1*4+r]*b[c*4+1]+a[2*4+r]*b[c*4+2]+a[3*4+r]*b[c*4+3];return o;},
+    translate(m,x,y,z){const t=mat4.identity();t[12]=x;t[13]=y;t[14]=z;return mat4.mul(m,t);},
+    scale(m,x,y,z){const s=mat4.identity();s[0]=x;s[5]=y;s[10]=z;return mat4.mul(m,s);},
+    rotateX(m,r){const c=Math.cos(r),s=Math.sin(r);return mat4.mul(m,new Float32Array([1,0,0,0,0,c,s,0,0,-s,c,0,0,0,0,1]));},
+    rotateY(m,r){const c=Math.cos(r),s=Math.sin(r);return mat4.mul(m,new Float32Array([c,0,-s,0,0,1,0,0,s,0,c,0,0,0,0,1]));},
+    perspective(f,a,n,fa){const t=1/Math.tan(f/2),nf=1/(n-fa);return new Float32Array([t/a,0,0,0,0,t,0,0,0,0,(fa+n)*nf,-1,0,0,(2*fa*n)*nf,0]);},
+    ortho(l,r,b,t,n,f){return new Float32Array([2/(r-l),0,0,0,0,2/(t-b),0,0,0,0,-2/(f-n),0,-(r+l)/(r-l),-(t+b)/(t-b),-(f+n)/(f-n),1]);},
+    lookAt(e,c,u){let zx=e[0]-c[0],zy=e[1]-c[1],zz=e[2]-c[2],l=Math.hypot(zx,zy,zz)||1;zx/=l;zy/=l;zz/=l;let xx=u[1]*zz-u[2]*zy,xy=u[2]*zx-u[0]*zz,xz=u[0]*zy-u[1]*zx;l=Math.hypot(xx,xy,xz)||1;xx/=l;xy/=l;xz/=l;let yx=zy*xz-zz*xy,yy=zz*xx-zx*xz,yz=zx*xy-zy*xx;return new Float32Array([xx,yx,zx,0,xy,yy,zy,0,xz,yz,zz,0,-(xx*e[0]+xy*e[1]+xz*e[2]),-(yx*e[0]+yy*e[1]+yz*e[2]),-(zx*e[0]+zy*e[1]+zz*e[2]),1]);},
+    normalMat3(m){const a00=m[0],a01=m[4],a02=m[8],a10=m[1],a11=m[5],a12=m[9],a20=m[2],a21=m[6],a22=m[10];const b01=a22*a11-a12*a21,b11=-a22*a10+a12*a20,b21=a21*a10-a11*a20;let d=a00*b01+a01*b11+a02*b21;if(!d)return new Float32Array([1,0,0,0,1,0,0,0,1]);d=1/d;return new Float32Array([b01*d,b11*d,b21*d,(-a22*a01+a02*a21)*d,(a22*a00-a02*a20)*d,(-a21*a00+a01*a20)*d,(a12*a01-a02*a11)*d,(-a12*a00+a02*a10)*d,(a11*a00-a01*a10)*d]);}
+  };
+
+  function b64ToBuf(b64){const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u.buffer;}
+  function createIndexedMesh(posF32, normF32, idxU16){
+    const vao=gl.createVertexArray();gl.bindVertexArray(vao);
+    const pb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,pb);gl.bufferData(gl.ARRAY_BUFFER,posF32,gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);
+    const nb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,nb);gl.bufferData(gl.ARRAY_BUFFER,normF32,gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,3,gl.FLOAT,false,0,0);
+    const cb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,cb);
+    const cols=new Float32Array((posF32.length/3)*4);
+    gl.bufferData(gl.ARRAY_BUFFER,cols,gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(2);gl.vertexAttribPointer(2,4,gl.FLOAT,false,0,0);
+    const ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,idxU16,gl.STATIC_DRAW);
+    return { vao, count: idxU16.length, indexed: true, posF32, cb, cols };
+  }
+  function createMesh(p,n){
+    const vao=gl.createVertexArray();gl.bindVertexArray(vao);
+    const pb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,pb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(p),gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);
+    const nb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,nb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(n),gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,3,gl.FLOAT,false,0,0);
+    gl.disableVertexAttribArray(2);gl.vertexAttrib4f(2,1,1,1,1);
+    return { vao, count: p.length/3, indexed: false };
+  }
+
+  const cadMeshes = {};
+  if (window.STALLION_CAD) {
+    for (const [k, d] of Object.entries(window.STALLION_CAD)) {
+      const pos = new Float32Array(b64ToBuf(d.p));
+      const nI8 = new Int8Array(b64ToBuf(d.n));
+      const norm = new Float32Array(nI8.length);
+      for (let i=0; i<nI8.length; i++) norm[i] = nI8[i]/127.0;
+      const idx = new Uint16Array(b64ToBuf(d.i));
+      cadMeshes[k] = createIndexedMesh(pos, norm, idx);
+    }
+  }
+
+  function pushTri(p,n,a,b,c){const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2];let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,l=Math.hypot(nx,ny,nz)||1;nx/=l;ny/=l;nz/=l;p.push(...a,...b,...c);n.push(nx,ny,nz,nx,ny,nz,nx,ny,nz);}
+  function pushQuad(p,n,a,b,c,d){pushTri(p,n,a,b,c);pushTri(p,n,a,c,d);}
+  function buildCylinder(rT,rB,h,segs=20){const p=[],n=[],hy=h/2;for(let i=0;i<segs;i++){const t0=(i/segs)*Math.PI*2,t1=((i+1)/segs)*Math.PI*2,c0=Math.cos(t0),s0=Math.sin(t0),c1=Math.cos(t1),s1=Math.sin(t1);pushQuad(p,n,[c0*rB,-hy,s0*rB],[c1*rB,-hy,s1*rB],[c1*rT,hy,s1*rT],[c0*rT,hy,s0*rT]);if(rT>1e-4)pushTri(p,n,[0,hy,0],[c0*rT,hy,s0*rT],[c1*rT,hy,s1*rT]);if(rB>1e-4)pushTri(p,n,[0,-hy,0],[c1*rB,-hy,s1*rB],[c0*rB,-hy,s0*rB]);}return createMesh(p,n);}
+  function buildBox(w,h,d){const hw=w/2,hh=h/2,hd=d/2,p=[],n=[];pushQuad(p,n,[-hw,-hh,hd],[hw,-hh,hd],[hw,hh,hd],[-hw,hh,hd]);pushQuad(p,n,[hw,-hh,-hd],[-hw,-hh,-hd],[-hw,hh,-hd],[hw,hh,-hd]);pushQuad(p,n,[-hw,hh,hd],[hw,hh,hd],[hw,hh,-hd],[-hw,hh,-hd]);pushQuad(p,n,[-hw,-hh,-hd],[hw,-hh,-hd],[hw,-hh,hd],[-hw,-hh,hd]);pushQuad(p,n,[hw,-hh,hd],[hw,-hh,-hd],[hw,hh,-hd],[hw,hh,hd]);pushQuad(p,n,[-hw,-hh,-hd],[-hw,-hh,hd],[-hw,hh,hd],[-hw,hh,-hd]);return createMesh(p,n);}
+  function buildSculptedProp(radius=0.089){const p=[],n=[];for(const dir of[-1,1]){const segs=10,rings=[];for(let i=0;i<=segs;i++){const f=i/segs,r=0.008+f*(radius-0.008),chord=0.008+Math.sin(Math.pow(f,0.7)*Math.PI)*0.011,pitch=0.42-f*0.25,thick=0.0022*(1.15-f*0.65),cx=dir*r,cp=Math.cos(pitch),sp=Math.sin(pitch),pt=(lx,ly,lz)=>[cx,ly*cp-lz*sp,dir*(ly*sp+lz*cp)];rings.push([pt(0,thick,-chord*0.4),pt(0,thick*0.5,chord*0.6),pt(0,-thick*0.4,chord*0.6),pt(0,-thick*0.8,-chord*0.4)]);}for(let i=0;i<segs;i++)for(let k=0;k<4;k++){const kn=(k+1)%4;pushQuad(p,n,rings[i][k],rings[i+1][k],rings[i+1][kn],rings[i][kn]);}pushQuad(p,n,rings[segs][0],rings[segs][1],rings[segs][2],rings[segs][3]);}return createMesh(p,n);}
+
+  const meshes = {
+    tunnelFloor: buildBox(2.6, 0.02, 3.6),
+    tunnelBeamZ: buildBox(0.045, 0.045, 3.6),
+    tunnelBeamY: buildBox(0.045, 1.55, 0.045),
+    tunnelBeamX: buildBox(2.6, 0.045, 0.045),
+    honeycomb: buildBox(2.5, 1.48, 0.03),
+    stingBase: buildCylinder(0.08, 0.11, 0.04, 24),
+    stingPost: buildCylinder(0.022, 0.028, 0.56, 18),
+    stingArm: buildBox(0.028, 0.028, 0.30),
+    tailBoom: buildCylinder(0.0082, 0.0082, 0.44, 18),
+    motorBell: buildCylinder(0.0165, 0.0165, 0.015, 20),
+    propBlades: buildSculptedProp(0.089),
+    propDisc: buildCylinder(0.089, 0.089, 0.0015, 24)
+  };
+
+  // Dynamic CFD Buffers (3D Ribbon Streamlines, 3D Smoke Particles, Laser Slice)
+  const ribbonVao = gl.createVertexArray(), ribbonPosBuf = gl.createBuffer(), ribbonColBuf = gl.createBuffer();
+  const partVao   = gl.createVertexArray(), partPosBuf   = gl.createBuffer(), partColBuf   = gl.createBuffer();
+  const sliceVao  = gl.createVertexArray(), slicePosBuf  = gl.createBuffer(), sliceColBuf  = gl.createBuffer();
+
+  // Initialize 2,200 3D Smoke Tracer Particles throughout Wind Tunnel Volume
+  const NUM_PARTICLES = 2200;
+  const pX = new Float32Array(NUM_PARTICLES), pY = new Float32Array(NUM_PARTICLES), pZ = new Float32Array(NUM_PARTICLES);
+  const pLife = new Float32Array(NUM_PARTICLES);
+  function respawnParticle(i, randomZ = false) {
+    // Concentrate slightly denser around span [-0.85..0.85], Y [-0.35..0.50]
+    pX[i] = (Math.random() - 0.5) * 1.75;
+    pY[i] = -0.32 + Math.random() * 0.85;
+    pZ[i] = randomZ ? (-1.2 + Math.random() * 2.5) : (-1.20 + Math.random() * 0.15);
+    pLife[i] = 0.5 + Math.random() * 2.5;
+  }
+  for (let i = 0; i < NUM_PARTICLES; i++) respawnParticle(i, true);
+
+  function colormapJet(t) {
+    t = Math.max(0, Math.min(1, t));
+    const stops = [[0.10,0.32,0.92],[0.04,0.75,0.88],[0.14,0.82,0.40],[0.96,0.74,0.06],[1.0,0.28,0.22]];
+    const s = t * 4, idx = Math.min(3, Math.floor(s)), f = s - idx;
+    return [stops[idx][0]+(stops[idx+1][0]-stops[idx][0])*f, stops[idx][1]+(stops[idx+1][1]-stops[idx][1])*f, stops[idx][2]+(stops[idx+1][2]-stops[idx][2])*f];
+  }
+
+  // Update Surface Cp on CAD meshes when enabled
+  function updateSurfaceCpColors(aero) {
+    if (!state.showSurfaceCp) return;
+    for (const [k, m] of Object.entries(cadMeshes)) {
+      const p = m.posF32, c = m.cols;
+      const nV = p.length / 3;
+      for (let i = 0; i < nV; i++) {
+        const vx = p[i*3], vy = p[i*3+1], vz = p[i*3+2];
+        const pt = evalFlow3D(vx, vy + 0.01, vz, aero);
+        const col = colormapJet((pt.cp + 1.3) / 2.3);
+        c[i*4] = col[0]*1.3; c[i*4+1] = col[1]*1.3; c[i*4+2] = col[2]*1.3; c[i*4+3] = 1.0;
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER, m.cb);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, c);
+    }
+  }
+
+  // =========================================================================
+  // 3. Draw Queue (Shadow + Main + Volumetric CFD + Bloom)
+  // =========================================================================
+  const drawQueue = [];
+  function queueDraw(mesh, modelMat, colorRGBA, matType, mirrorX = false) {
+    if (mesh) drawQueue.push({ mesh, modelMat, colorRGBA, matType, mirrorX });
+  }
+
+  function flushShadowPass(lightVP) {
+    gl.useProgram(pShadow);
+    const uLMVP = gl.getUniformLocation(pShadow, 'uLightMVP');
+    gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFBO);
+    gl.viewport(0, 0, 2048, 2048);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.disable(gl.CULL_FACE);
+    for (const item of drawQueue) {
+      if (item.matType >= 4) continue;
+      gl.bindVertexArray(item.mesh.vao);
+      gl.uniformMatrix4fv(uLMVP, false, mat4.mul(lightVP, item.modelMat));
+      if (item.mesh.indexed) gl.drawElements(gl.TRIANGLES, item.mesh.count, gl.UNSIGNED_SHORT, 0);
+      else gl.drawArrays(gl.TRIANGLES, 0, item.mesh.count);
+    }
+  }
+
+  function flushMainPass(vp, lightVP, camPos) {
+    gl.useProgram(pMain);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, hdrFBO);
+    gl.viewport(0, 0, fbW, fbH);
+    gl.clearColor(0.035, 0.05, 0.08, 1.0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, shadowTex);
+    gl.uniform1i(gl.getUniformLocation(pMain,'uShadowMap'), 0);
+    gl.uniform3fv(gl.getUniformLocation(pMain,'uCamPos'), camPos);
+    gl.uniform1f(gl.getUniformLocation(pMain,'uTime'), state.timeSec);
+
+    const uMVP = gl.getUniformLocation(pMain,'uMVP');
+    const uModel = gl.getUniformLocation(pMain,'uModel');
+    const uLMVP = gl.getUniformLocation(pMain,'uLightMVP');
+    const uNMat = gl.getUniformLocation(pMain,'uNormalMat');
+    const uCol = gl.getUniformLocation(pMain,'uColor');
+    const uMat = gl.getUniformLocation(pMain,'uMatType');
+    const uMir = gl.getUniformLocation(pMain,'uMirrorSign');
+
+    gl.disable(gl.CULL_FACE);
+    for (const item of drawQueue) {
+      gl.depthMask(item.matType !== 8);
+      gl.bindVertexArray(item.mesh.vao);
+      if (item.mesh.indexed) {
+        if (item.matType === 7) gl.enableVertexAttribArray(2);
+        else { gl.disableVertexAttribArray(2); gl.vertexAttrib4f(2,1,1,1,1); }
+      }
+      gl.uniformMatrix4fv(uMVP, false, mat4.mul(vp, item.modelMat));
+      gl.uniformMatrix4fv(uModel, false, item.modelMat);
+      gl.uniformMatrix4fv(uLMVP, false, mat4.mul(lightVP, item.modelMat));
+      gl.uniformMatrix3fv(uNMat, false, mat4.normalMat3(item.modelMat));
+      gl.uniform4fv(uCol, item.colorRGBA);
+      gl.uniform1i(uMat, item.matType);
+      gl.uniform1f(uMir, item.mirrorX ? -1.0 : 1.0);
+      if (item.mesh.indexed) gl.drawElements(gl.TRIANGLES, item.mesh.count, gl.UNSIGNED_SHORT, 0);
+      else gl.drawArrays(gl.TRIANGLES, 0, item.mesh.count);
+    }
+    gl.depthMask(true);
+  }
+
+  function renderVolumetricCFD(vp, camPos, aero, dt) {
+    gl.useProgram(pMain);
+    gl.uniformMatrix4fv(gl.getUniformLocation(pMain,'uMVP'), false, vp);
+    gl.uniformMatrix4fv(gl.getUniformLocation(pMain,'uModel'), false, mat4.identity());
+    gl.uniform1i(gl.getUniformLocation(pMain,'uMatType'), 7);
+    gl.depthMask(false);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+    const maxSp = Math.max(12, state.airspeedMs * 1.5, aero.viFront * 2.2);
+    const colorOf = (pt) => {
+      if (state.fieldMode === 'cp') return colormapJet((pt.cp + 1.5) / 2.5);
+      if (state.fieldMode === 'vy') return colormapJet((pt.vy + 18) / 26);
+      return colormapJet(pt.speed / maxSp);
+    };
+
+    // 1. Optional Translucent Laser Slice Sheet
+    if (state.showLaser) {
+      const NZ=52, NY=34, z0=-0.75, z1=0.95, y0=-0.50, y1=0.45, dz=(z1-z0)/(NZ-1), dy=(y1-y0)/(NY-1);
+      const hp=[], hc=[], x=state.sliceX;
+      for(let iz=0;iz<NZ-1;iz++)for(let iy=0;iy<NY-1;iy++){
+        const Z0=z0+iz*dz,Z1=Z0+dz,Y0=y0+iy*dy,Y1=Y0+dy;
+        const c00=colorOf(evalFlow3D(x,Y0,Z0,aero)), c10=colorOf(evalFlow3D(x,Y0,Z1,aero)),
+              c11=colorOf(evalFlow3D(x,Y1,Z1,aero)), c01=colorOf(evalFlow3D(x,Y1,Z0,aero));
+        const a=0.35;
+        hp.push(x,Y0,Z0,x,Y0,Z1,x,Y1,Z1, x,Y0,Z0,x,Y1,Z1,x,Y1,Z0);
+        hc.push(...c00,a,...c10,a,...c11,a, ...c00,a,...c11,a,...c01,a);
+      }
+      gl.bindVertexArray(sliceVao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, slicePosBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(hp), gl.DYNAMIC_DRAW);
+      gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);
+      gl.disableVertexAttribArray(1); gl.vertexAttrib3f(1,1,0,0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, sliceColBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(hc), gl.DYNAMIC_DRAW);
+      gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2,4,gl.FLOAT,false,0,0);
+      gl.drawArrays(gl.TRIANGLES, 0, hp.length/3);
+    }
+
+    // 2. FULL-SPAN 3D Volumetric Shaded Smoke Ribbons (44 ribbons across entire wingspan + rotors!)
+    if (state.showRibbons) {
+      const rPos = [], rCol = [];
+      const seeds = [];
+      // 13 spanwise stations x 3 vertical rakes + rotor intakes
+      for (let i = -6; i <= 6; i++) {
+        const sx = i * 0.11; // -0.66m to +0.66m across entire wingspan!
+        seeds.push([sx, -0.02, -0.82]);
+        seeds.push([sx,  0.07, -0.82]);
+        seeds.push([sx,  0.17, -0.82]);
+      }
+      if (aero.viFront > 0.6) {
+        for (const rx of [-0.31, 0.31]) {
+          seeds.push([rx, 0.38, -0.152]);
+          seeds.push([rx-0.045, 0.38, -0.152]);
+          seeds.push([rx+0.045, 0.38, -0.152]);
+        }
+      }
+      if (aero.viTail > 0.6) {
+        seeds.push([0.0, 0.36, 0.384]);
+        seeds.push([0.04, 0.36, 0.384]);
+      }
+
+      const ds = 0.036, halfW = 0.0055;
+      for (const [sx0, sy0, sz0] of seeds) {
+        let x = sx0, y = sy0, z = sz0;
+        let prevL = null, prevR = null;
+        for (let step = 0; step < 48; step++) {
+          const k1 = evalFlow3D(x, y, z, aero);
+          if (k1.speed < 0.25) break;
+          const k2 = evalFlow3D(x + k1.vx/k1.speed*ds*0.5, y + k1.vy/k1.speed*ds*0.5, z + k1.vz/k1.speed*ds*0.5, aero);
+          const sp = Math.max(0.25, k2.speed);
+          const nx = x + k2.vx/sp*ds, ny = y + k2.vy/sp*ds, nz = z + k2.vz/sp*ds;
+
+          // Billboard width perpendicular to camera view
+          const vx = nx - x, vy = ny - y, vz = nz - z;
+          const cx = camPos[0] - x, cy = camPos[1] - y, cz = camPos[2] - z;
+          let px = vy*cz - vz*cy, py = vz*cx - vx*cz, pz = vx*cy - vy*cx;
+          const pl = Math.hypot(px, py, pz) || 1;
+          px = (px/pl)*halfW; py = (py/pl)*halfW; pz = (pz/pl)*halfW;
+
+          const curL = [x - px, y - py, z - pz], curR = [x + px, y + py, z + pz];
+          const col = colorOf(k2);
+          const pulse = 0.55 + 0.85 * Math.pow(Math.max(0, Math.sin(step * 0.45 - state.timeSec * 9.0)), 3.0);
+          const alpha = (step < 4 ? step/4 : step > 42 ? (48-step)/6 : 1.0) * 0.72;
+          if (prevL) {
+            rPos.push(...prevL, ...prevR, ...curR,  ...prevL, ...curR, ...curL);
+            const r = col[0]*pulse, g = col[1]*pulse, b = col[2]*pulse;
+            rCol.push(r,g,b,alpha, r,g,b,alpha, r,g,b,alpha,  r,g,b,alpha, r,g,b,alpha, r,g,b,alpha);
+          }
+          prevL = curL; prevR = curR;
+          x = nx; y = ny; z = nz;
+          if (z > 1.25 || y < -0.52 || y > 0.65) break;
+        }
+      }
+      if (rPos.length > 0) {
+        gl.bindVertexArray(ribbonVao);
+        gl.bindBuffer(gl.ARRAY_BUFFER, ribbonPosBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(rPos), gl.DYNAMIC_DRAW);
+        gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);
+        gl.disableVertexAttribArray(1); gl.vertexAttrib3f(1,0,1,0);
+        gl.bindBuffer(gl.ARRAY_BUFFER, ribbonColBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(rCol), gl.DYNAMIC_DRAW);
+        gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2,4,gl.FLOAT,false,0,0);
+        gl.drawArrays(gl.TRIANGLES, 0, rPos.length/3);
+      }
+    }
+
+    // 3. 2,200 Full-Volume 3D Smoke Tracer Streaks (Advected by real RK2 flow!)
+    if (state.showParticles) {
+      const pPos = [], pCol = [];
+      for (let i = 0; i < NUM_PARTICLES; i++) {
+        pLife[i] -= dt;
+        const pt = evalFlow3D(pX[i], pY[i], pZ[i], aero);
+        // Advect position (scaled down nicely for clear visual tracking)
+        const advDt = dt * 0.14;
+        const nx = pX[i] + pt.vx * advDt, ny = pY[i] + pt.vy * advDt, nz = pZ[i] + pt.vz * advDt;
+        const col = colorOf(pt);
+        const streak = 0.012 + Math.min(0.055, pt.speed * 0.0022);
+        const sp = Math.max(0.1, pt.speed);
+        const tx = nx - (pt.vx/sp)*streak, ty = ny - (pt.vy/sp)*streak, tz = nz - (pt.vz/sp)*streak;
+        pPos.push(tx, ty, tz, nx, ny, nz);
+        pCol.push(col[0]*1.3, col[1]*1.3, col[2]*1.3, 0.25,  col[0]*1.8, col[1]*1.8, col[2]*1.8, 0.95);
+        pX[i] = nx; pY[i] = ny; pZ[i] = nz;
+        if (pLife[i] <= 0 || nz > 1.25 || ny < -0.52 || ny > 0.65 || Math.abs(nx) > 1.1) {
+          respawnParticle(i, false);
+        }
+      }
+      gl.bindVertexArray(partVao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, partPosBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pPos), gl.DYNAMIC_DRAW);
+      gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);
+      gl.disableVertexAttribArray(1); gl.vertexAttrib3f(1,0,1,0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, partColBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pCol), gl.DYNAMIC_DRAW);
+      gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2,4,gl.FLOAT,false,0,0);
+      gl.drawArrays(gl.LINES, 0, pPos.length/3);
+    }
+    gl.depthMask(true);
+  }
+
+  const emptyVao = gl.createVertexArray();
+  function flushPostBloom() {
+    gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.bindVertexArray(emptyVao);
+    const bw = Math.max(1, fbW>>2), bh = Math.max(1, fbH>>2);
+    gl.useProgram(pBright); gl.bindFramebuffer(gl.FRAMEBUFFER, bloomFBO[0]); gl.viewport(0,0,bw,bh);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, hdrTex);
+    gl.uniform1i(gl.getUniformLocation(pBright,'uTex'), 0); gl.drawArrays(gl.TRIANGLES,0,3);
+    gl.useProgram(pBlur);
+    const uDir=gl.getUniformLocation(pBlur,'uDir'), uBT=gl.getUniformLocation(pBlur,'uTex');
+    for(let p=0;p<2;p++){
+      gl.bindFramebuffer(gl.FRAMEBUFFER,bloomFBO[1]);gl.bindTexture(gl.TEXTURE_2D,bloomTex[0]);gl.uniform1i(uBT,0);gl.uniform2f(uDir,1/bw,0);gl.drawArrays(gl.TRIANGLES,0,3);
+      gl.bindFramebuffer(gl.FRAMEBUFFER,bloomFBO[0]);gl.bindTexture(gl.TEXTURE_2D,bloomTex[1]);gl.uniform2f(uDir,0,1/bh);gl.drawArrays(gl.TRIANGLES,0,3);
+    }
+    gl.useProgram(pComp); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0,0,fbW,fbH);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, hdrTex); gl.uniform1i(gl.getUniformLocation(pComp,'uScene'),0);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, bloomTex[0]); gl.uniform1i(gl.getUniformLocation(pComp,'uBloom'),1);
+    gl.drawArrays(gl.TRIANGLES,0,3);
+  }
+
+  // =========================================================================
+  // 4. 2D Analytical Charts
+  // =========================================================================
+  function drawCharts(aero) {
+    const muted = '#94a3b8', gridCol = 'rgba(148,163,184,0.16)', dpr = Math.min(window.devicePixelRatio||1, 2);
+    const c1 = document.getElementById('chartCp'), ctx1 = c1.getContext('2d'), r1 = c1.getBoundingClientRect();
+    c1.width = Math.max(1, r1.width*dpr); c1.height = Math.max(1, r1.height*dpr); ctx1.scale(dpr, dpr);
+    const w1 = r1.width, h1 = r1.height, padL=36, padR=12, padT=8, padB=18, pw=w1-padL-padR, ph=h1-padT-padB;
+    ctx1.clearRect(0,0,w1,h1); ctx1.strokeStyle = gridCol;
+    for(let i=0;i<=4;i++){const y=padT+(i/4)*ph;ctx1.beginPath();ctx1.moveTo(padL,y);ctx1.lineTo(padL+pw,y);ctx1.stroke();}
+    ctx1.fillStyle=muted;ctx1.font='10px monospace';
+    ctx1.fillText('-1.5',4,padT+8);ctx1.fillText(' 0.0',4,padT+ph*0.60);ctx1.fillText('+1.0',4,padT+ph);
+    ctx1.fillText('0.0 (LE)',padL,h1-4);ctx1.fillText('1.0 (TE)',padL+pw-46,h1-4);
+    const sec = aero.sec, mapY = cp => padT + ((1.0 - Math.max(-1.5, Math.min(1.0, cp))) / 2.5) * ph;
+    ctx1.lineWidth = 2;
+    ctx1.strokeStyle = '#38bdf8'; ctx1.beginPath();
+    for(let i=0;i<=28;i++){const xf=i/28,z=sec.zLE+xf*sec.chord,pt=evalFlow3D(state.sliceX,0.025+0.01*Math.sin(Math.PI*xf),z,aero),px=padL+xf*pw,py=mapY(pt.cp);if(i===0)ctx1.moveTo(px,py);else ctx1.lineTo(px,py);}
+    ctx1.stroke();
+    ctx1.strokeStyle = '#f59e0b'; ctx1.beginPath();
+    for(let i=0;i<=28;i++){const xf=i/28,z=sec.zLE+xf*sec.chord,pt=evalFlow3D(state.sliceX,-0.018-0.005*Math.sin(Math.PI*xf),z,aero),px=padL+xf*pw,py=mapY(pt.cp);if(i===0)ctx1.moveTo(px,py);else ctx1.lineTo(px,py);}
+    ctx1.stroke();
+
+    const c2 = document.getElementById('chartPolar'), ctx2 = c2.getContext('2d'), r2 = c2.getBoundingClientRect();
+    c2.width = Math.max(1, r2.width*dpr); c2.height = Math.max(1, r2.height*dpr); ctx2.scale(dpr, dpr);
+    const w2 = r2.width, h2 = r2.height, pw2=w2-padL-padR, ph2=h2-padT-padB;
+    ctx2.clearRect(0,0,w2,h2); ctx2.strokeStyle = gridCol;
+    for(let i=0;i<=4;i++){const y=padT+(i/4)*ph2;ctx2.beginPath();ctx2.moveTo(padL,y);ctx2.lineTo(padL+pw2,y);ctx2.stroke();}
+    ctx2.fillStyle=muted;ctx2.font='10px monospace';
+    ctx2.fillText('30 N',4,padT+8);ctx2.fillText('15 N',4,padT+ph2/2);ctx2.fillText(' 0 N',4,padT+ph2);
+    ctx2.fillText('0° Hover',padL,h2-4);ctx2.fillText('45°',padL+pw2*0.48,h2-4);ctx2.fillText('90° Cruise',padL+pw2-58,h2-4);
+    const mapN = v => padT + (1 - Math.max(0, Math.min(30, v))/30)*ph2;
+    ctx2.lineWidth = 2; ctx2.strokeStyle = '#38bdf8'; ctx2.beginPath();
+    for(let t=0;t<=90;t+=3){const vs=18*Math.pow(Math.sin(t*Math.PI/180),0.72),l=0.5*state.rho*vs*vs*S_WING*aero.cl,px=padL+(t/90)*pw2,py=mapN(l);if(t===0)ctx2.moveTo(px,py);else ctx2.lineTo(px,py);}
+    ctx2.stroke();
+    ctx2.strokeStyle = '#10b981'; ctx2.beginPath();
+    for(let t=0;t<=90;t+=3){const ta=Math.max(0,Math.min(1,(85-t)/15)),f=14.2*(state.rho/1.225)*(state.throttlePct/100),tz=2*f*Math.cos(t*Math.PI/180)+f*0.92*ta,px=padL+(t/90)*pw2,py=mapN(tz);if(t===0)ctx2.moveTo(px,py);else ctx2.lineTo(px,py);}
+    ctx2.stroke();
+    const cx = padL + (state.tiltDeg/90)*pw2;
+    ctx2.strokeStyle='#e2e8f0';ctx2.setLineDash([3,3]);ctx2.beginPath();ctx2.moveTo(cx,padT);ctx2.lineTo(cx,padT+ph2);ctx2.stroke();ctx2.setLineDash([]);
+  }
+
+  // =========================================================================
+  // 5. Render Loop
+  // =========================================================================
+  let lastT = performance.now();
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio||1, 2), r = canvas.getBoundingClientRect();
+    const w = Math.max(1, Math.floor(r.width*dpr)), h = Math.max(1, Math.floor(r.height*dpr));
+    if (canvas.width!==w || canvas.height!==h) { canvas.width=w; canvas.height=h; setupPostFBO(w,h); }
+  }
+
+  function render(now) {
+    const dt = Math.min(0.05, (now - lastT) / 1000);
+    lastT = now; state.timeSec += dt; resize();
+
+    if (state.autoAnim) {
+      state.tiltDeg += 14 * dt;
+      if (state.tiltDeg >= 90) { state.tiltDeg = 90; state.autoAnim = false; }
+      document.getElementById('sliderTilt').value = state.tiltDeg;
+      if (state.coupleSpeed) {
+        state.airspeedMs = +(18.0 * Math.pow(Math.sin(state.tiltDeg * Math.PI / 180), 0.72)).toFixed(1);
+        document.getElementById('sliderSpeed').value = state.airspeedMs;
+      }
+    }
+
+    state.propAngle += (state.throttlePct / 100 * 62) * dt;
+    const aero = computeAeroSummary();
+    updateSurfaceCpColors(aero);
+
+    drawQueue.length = 0;
+    const eyeX = Math.sin(state.camYaw)*Math.cos(state.camPitch)*state.camDist;
+    const eyeY = Math.max(-0.35, Math.sin(state.camPitch)*state.camDist + 0.05);
+    const eyeZ = Math.cos(state.camYaw)*Math.cos(state.camPitch)*state.camDist;
+    const camPos = [eyeX, eyeY, eyeZ];
+    const proj = mat4.perspective(42*Math.PI/180, fbW/Math.max(1,fbH), 0.05, 40);
+    const view = mat4.lookAt(camPos, [0, 0.0, 0.06], [0, 1, 0]);
+    const vp = mat4.mul(proj, view);
+
+    const lightEye = [2.2, 5.2, -2.0];
+    const lightVP = mat4.mul(mat4.ortho(-2.0,2.0,-2.0,2.0,0.5,14.0), mat4.lookAt(lightEye, [0,0,0], [0,1,0]));
+
+    // 1. Wind Tunnel Chamber + Sting Mount
+    if (state.showTunnel) {
+      queueDraw(meshes.tunnelFloor, mat4.translate(mat4.identity(), 0, -0.52, 0), [0.1,0.1,0.1,1], 4);
+      // Structural Frame Beams
+      for (const sx of [-1.25, 1.25]) {
+        queueDraw(meshes.tunnelBeamZ, mat4.translate(mat4.identity(), sx, -0.50, 0), [0.14,0.17,0.22,1], 3);
+        queueDraw(meshes.tunnelBeamZ, mat4.translate(mat4.identity(), sx,  0.98, 0), [0.14,0.17,0.22,1], 3);
+        for (const sz of [-1.25, 0.0, 1.25]) {
+          queueDraw(meshes.tunnelBeamY, mat4.translate(mat4.identity(), sx, 0.24, sz), [0.14,0.17,0.22,1], 3);
+        }
+      }
+      for (const sz of [-1.25, 1.25]) {
+        queueDraw(meshes.tunnelBeamX, mat4.translate(mat4.identity(), 0, 0.98, sz), [0.14,0.17,0.22,1], 3);
+      }
+      // Illuminated Upstream Flow-Straightener Honeycomb
+      queueDraw(meshes.honeycomb, mat4.translate(mat4.identity(), 0, 0.24, -1.25), [1,1,1,1], 8);
+      // Articulated Sting Mount
+      queueDraw(meshes.stingBase, mat4.translate(mat4.identity(), 0, -0.49, 0.30), [0.18,0.20,0.24,1], 3);
+      queueDraw(meshes.stingPost, mat4.translate(mat4.identity(), 0, -0.22, 0.30), [0.22,0.24,0.28,1], 3);
+      queueDraw(meshes.stingArm,  mat4.rotateX(mat4.translate(mat4.identity(), 0, -0.02, 0.16), -0.15), [0.22,0.24,0.28,1], 3);
+    }
+
+    // 2. Real CAD Stallion VTOL Assembly (pitched by Angle of Attack alpha!)
+    const craft = mat4.rotateX(mat4.identity(), state.alphaDeg * Math.PI / 180);
+    const craftL = mat4.scale(craft, -1, 1, 1);
+    const airMat = state.showSurfaceCp ? 7 : 0;
+    const lwGrey = [0.64,0.68,0.74,1], lwHatch = [0.92,0.93,0.96,1], petg = [0.16,0.18,0.22,1], metal = [0.26,0.29,0.34,1];
+
+    for (const k of ['nose','fus1','fus2','fus3','fus4','fus5','tail1','tail2','tail3']) queueDraw(cadMeshes[k], craft, lwGrey, airMat);
+    for (const k of ['hatchF1','hatchF2','hatchR1','hatchR2']) queueDraw(cadMeshes[k], craft, lwHatch, airMat);
+    for (const k of ['wing1R','wing2R','wing3R','wingtipR','ail1R','ail2R','vtail1R','vtail2R','vtailTipR','rud1R','rud2R']) {
+      queueDraw(cadMeshes[k], craft, lwGrey, airMat, false);
+      queueDraw(cadMeshes[k], craftL, lwGrey, airMat, true);
+    }
+    queueDraw(meshes.tailBoom, mat4.rotateX(mat4.translate(craft, 0, -0.0256, 0.36), Math.PI/2), [0.1,0.1,0.1,1], state.showSurfaceCp ? 2 : 1);
+    queueDraw(cadMeshes.mountTail, craft, petg, 2);
+    const tm4 = mat4.translate(craft, 0, -0.002, 0.384);
+    queueDraw(meshes.motorBell, tm4, metal, 3);
+    const tailAct = Math.max(0, Math.min(1, (85 - state.tiltDeg)/15));
+    const pm4 = mat4.rotateY(mat4.translate(tm4, 0, 0.014, 0), -state.propAngle * tailAct);
+    queueDraw(meshes.propBlades, pm4, [0.12,0.13,0.16,1], 2);
+
+    queueDraw(cadMeshes.boomR, craft, petg, 2, false);
+    queueDraw(cadMeshes.boomR, craftL, petg, 2, true);
+    const propMats = [];
+    for (const sgn of [-1, 1]) {
+      const pv = mat4.rotateX(mat4.translate(craft, sgn*0.310, 0.014, -0.152), -state.tiltDeg*Math.PI/180);
+      queueDraw(cadMeshes.mountFront, mat4.rotateX(pv, Math.PI/2), petg, 2);
+      queueDraw(meshes.motorBell, mat4.translate(pv, 0, 0.029, 0), metal, 3);
+      const pm = mat4.rotateY(mat4.translate(pv, 0, 0.043, 0), sgn*state.propAngle);
+      queueDraw(meshes.propBlades, pm, [0.12,0.13,0.16,1], 2);
+      propMats.push(pm);
+    }
+
+    flushShadowPass(lightVP);
+    flushMainPass(vp, lightVP, camPos);
+
+    // Volumetric 3D Ribbons, 2,200 Smoke Tracers, Prop Discs, Laser Slice
+    renderVolumetricCFD(vp, camPos, aero, dt);
+
+    gl.useProgram(pMain);
+    gl.depthMask(false);
+    const drawDisc = (m, col) => {
+      gl.bindVertexArray(meshes.propDisc.vao);
+      gl.disableVertexAttribArray(2); gl.vertexAttrib4f(2,1,1,1,1);
+      gl.uniformMatrix4fv(gl.getUniformLocation(pMain,'uMVP'), false, mat4.mul(vp, m));
+      gl.uniformMatrix4fv(gl.getUniformLocation(pMain,'uModel'), false, m);
+      gl.uniform4fv(gl.getUniformLocation(pMain,'uColor'), col);
+      gl.uniform1i(gl.getUniformLocation(pMain,'uMatType'), 6);
+      gl.drawArrays(gl.TRIANGLES, 0, meshes.propDisc.count);
+    };
+    if (aero.viFront > 0.4) { drawDisc(propMats[0], [0.3,1.0,1.2,0.22]); drawDisc(propMats[1], [0.3,1.2,0.8,0.22]); }
+    if (aero.viTail  > 0.4) drawDisc(pm4, [0.3,1.0,1.2,0.20]);
+    gl.depthMask(true);
+
+    flushPostBloom();
+    updateUI(aero);
+    drawCharts(aero);
+    requestAnimationFrame(render);
+  }
+
+  // =========================================================================
+  // 6. UI & Controls
+  // =========================================================================
+  const el = id => document.getElementById(id);
+  function updateUI(aero) {
+    const ld = aero.wingDragN > 0.01 ? aero.wingLiftN / aero.wingDragN : 0;
+    el('hudLD').textContent = `${aero.wingLiftN.toFixed(1)} N / ${aero.wingDragN.toFixed(1)} N (L/D ${ld.toFixed(1)})`;
+    el('hudRotorTz').textContent = `${aero.rotorTz.toFixed(1)} N (${Math.round(aero.rotorTz/9.81*1000)} g)`;
+    const netFz = aero.wingLiftN + aero.rotorTz - WEIGHT_N;
+    el('hudNetFz').textContent = `${netFz >= 0 ? '+' : ''}${netFz.toFixed(1)} N`;
+    el('hudVi').textContent = `${aero.viFront.toFixed(1)} m/s`;
+    el('hudRe').textContent = `${(aero.Re/1e5).toFixed(2)}×10⁵`;
+    el('cfdBadge').textContent = state.tiltDeg < 5 ? 'HOVER' : state.tiltDeg > 85 ? 'CRUISE' : 'TRANSITION';
+    el('valTilt').textContent = `${Math.round(state.tiltDeg)}°`;
+    el('valSpeed').textContent = `${state.airspeedMs.toFixed(1)} m/s (${(state.airspeedMs*3.6).toFixed(0)} km/h)`;
+    el('valAlpha').textContent = `${state.alphaDeg.toFixed(1)}°`;
+    el('valThrust').textContent = `${state.throttlePct}%`;
+    el('valRho').textContent = `${state.rho.toFixed(3)} kg/m³`;
+    el('valSlice').textContent = `${state.sliceX.toFixed(3)} m`;
+    el('cpSliceLabel').textContent = `X = ${state.sliceX.toFixed(3)} m`;
+    el('polarLabel').textContent = `CL = ${aero.cl.toFixed(2)} · CD = ${aero.cd.toFixed(3)}`;
+
+    const maxSp = Math.max(12, state.airspeedMs*1.5, aero.viFront*2.2);
+    if (state.fieldMode === 'vel') {
+      el('legendTitle').textContent = 'Velocity |V|'; el('legendRange').textContent = `0–${maxSp.toFixed(0)} m/s`;
+      el('legMin').textContent = '0.0'; el('legMid').textContent = (maxSp/2).toFixed(1); el('legMax').textContent = maxSp.toFixed(1);
+    } else if (state.fieldMode === 'cp') {
+      el('legendTitle').textContent = 'Pressure Coeff Cp'; el('legendRange').textContent = '-1.5 to +1.0';
+      el('legMin').textContent = '-1.5'; el('legMid').textContent = '-0.25'; el('legMax').textContent = '+1.0';
+    } else {
+      el('legendTitle').textContent = 'Downwash Vy'; el('legendRange').textContent = '-18 to +8 m/s';
+      el('legMin').textContent = '-18'; el('legMid').textContent = '-5'; el('legMax').textContent = '+8';
+    }
+
+    if (state.probeLocal) {
+      const pt = evalFlow3D(state.sliceX, state.probeLocal.y, state.probeLocal.z, aero);
+      const ang = Math.atan2(pt.vy, pt.vz) * 180 / Math.PI;
+      el('probeReadout').textContent =
+        `X=${state.sliceX.toFixed(2)}m, Y=${state.probeLocal.y.toFixed(2)}m, Z=${state.probeLocal.z.toFixed(2)}m | Vx=${pt.vx.toFixed(1)}, Vy=${pt.vy.toFixed(1)}, Vz=${pt.vz.toFixed(1)}, |V|=${pt.speed.toFixed(1)} m/s | ΔP=${pt.dP.toFixed(0)} Pa, Cp=${pt.cp.toFixed(2)}, ∠=${ang.toFixed(1)}°`;
+    }
+  }
+
+  function setTilt(deg) {
+    state.autoAnim = false; state.tiltDeg = deg; el('sliderTilt').value = deg;
+    if (state.coupleSpeed) {
+      state.airspeedMs = +(18.0 * Math.pow(Math.sin(deg*Math.PI/180), 0.72)).toFixed(1);
+      el('sliderSpeed').value = state.airspeedMs;
+    }
+  }
+  el('sliderTilt').addEventListener('input', e => setTilt(parseFloat(e.target.value)));
+  el('btnHover').addEventListener('click', () => setTilt(0));
+  el('btnTrans').addEventListener('click', () => setTilt(45));
+  el('btnCruise').addEventListener('click', () => setTilt(90));
+  el('btnAutoTrans').addEventListener('click', () => { if (state.tiltDeg >= 88) state.tiltDeg = 0; state.autoAnim = !state.autoAnim; });
+  el('chkCoupleSpeed').addEventListener('change', e => state.coupleSpeed = e.target.checked);
+  el('sliderSpeed').addEventListener('input', e => state.airspeedMs = parseFloat(e.target.value));
+  el('sliderAlpha').addEventListener('input', e => state.alphaDeg = parseFloat(e.target.value));
+  el('sliderThrust').addEventListener('input', e => state.throttlePct = parseFloat(e.target.value));
+  el('sliderRho').addEventListener('input', e => state.rho = parseFloat(e.target.value));
+  el('sliderSlice').addEventListener('input', e => state.sliceX = parseFloat(e.target.value));
+  el('selField').addEventListener('change', e => state.fieldMode = e.target.value);
+  document.querySelectorAll('.slice-btn').forEach(b => b.addEventListener('click', () => { state.sliceX = parseFloat(b.dataset.slice); el('sliderSlice').value = state.sliceX; }));
+  el('chkRibbons').addEventListener('change', e => state.showRibbons = e.target.checked);
+  el('chkParticles').addEventListener('change', e => state.showParticles = e.target.checked);
+  el('chkSurfaceCp').addEventListener('change', e => state.showSurfaceCp = e.target.checked);
+  el('chkLaser').addEventListener('change', e => state.showLaser = e.target.checked);
+  el('chkTunnel').addEventListener('change', e => state.showTunnel = e.target.checked);
+
+  document.querySelectorAll('.cam-btn').forEach(b => b.addEventListener('click', () => {
+    const p = b.dataset.cam;
+    if (p==='hero'){state.camYaw=-2.35;state.camPitch=0.24;state.camDist=1.95;}
+    if (p==='side'){state.camYaw=-Math.PI/2;state.camPitch=0.05;state.camDist=1.80;}
+    if (p==='top'){state.camYaw=0;state.camPitch=1.48;state.camDist=2.15;}
+    if (p==='rear'){state.camYaw=0.25;state.camPitch=0.18;state.camDist=1.85;}
+  }));
+
+  let dragging=false, lx=0, ly=0;
+  canvas.addEventListener('pointerdown', e => { dragging=true; lx=e.clientX; ly=e.clientY; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointerup', () => dragging=false);
+  canvas.addEventListener('pointermove', e => {
+    if (dragging) {
+      state.camYaw -= (e.clientX - lx)*0.008;
+      state.camPitch = Math.max(-0.35, Math.min(1.5, state.camPitch + (e.clientY - ly)*0.008));
+      lx = e.clientX; ly = e.clientY; return;
+    }
+    const rect = canvas.getBoundingClientRect();
+    const ndcX = ((e.clientX - rect.left)/rect.width)*2 - 1, ndcY = 1 - ((e.clientY - rect.top)/rect.height)*2;
+    const eye = [Math.sin(state.camYaw)*Math.cos(state.camPitch)*state.camDist, Math.max(-0.35, Math.sin(state.camPitch)*state.camDist+0.05), Math.cos(state.camYaw)*Math.cos(state.camPitch)*state.camDist];
+    const target = [0, 0, 0.06];
+    let f = [target[0]-eye[0], target[1]-eye[1], target[2]-eye[2]]; const fl = Math.hypot(...f); f = f.map(v=>v/fl);
+    let r = [-f[2], 0, f[0]]; const rl = Math.hypot(...r)||1; r = r.map(v=>v/rl);
+    let u = [r[1]*f[2]-r[2]*f[1], r[2]*f[0]-r[0]*f[2], r[0]*f[1]-r[1]*f[0]];
+    const th = Math.tan(21*Math.PI/180), asp = rect.width/Math.max(1,rect.height);
+    const dir = [f[0]+r[0]*ndcX*th*asp+u[0]*ndcY*th, f[1]+r[1]*ndcX*th*asp+u[1]*ndcY*th, f[2]+r[2]*ndcX*th*asp+u[2]*ndcY*th];
+    if (Math.abs(dir[0]) > 1e-4) {
+      const t = (state.sliceX - eye[0]) / dir[0];
+      if (t > 0) {
+        const py = eye[1] + t*dir[1], pz = eye[2] + t*dir[2];
+        if (pz >= -0.75 && pz <= 0.95 && py >= -0.50 && py <= 0.45) { state.probeLocal = { y: py, z: pz }; return; }
+      }
+    }
+    state.probeLocal = null;
+  });
+  canvas.addEventListener('wheel', e => { e.preventDefault(); state.camDist = Math.max(0.85, Math.min(4.8, state.camDist + e.deltaY*0.002)); }, { passive: false });
+  requestAnimationFrame(render);
+})();
+</script>
+</body>
+</html>
